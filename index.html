@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<script src="/Paneldepaneles/candado.js" data-panel="simulador"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador · Spotsline / SPL</title>
+<script>try{var t=localStorage.getItem('portal_tema');if(t==='dark'||t==='light')document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+:root{
+  --bg:#EFEFEC;--panel:#FFFFFF;--panel2:#F4F4F1;--ink:#141414;--muted:#5F5F5A;--faint:#8A8A84;--line:#CFCFC8;--line2:#E3E3DE;
+  --lamp:#F5C400;--lampbg:#FFF4BF;--ok:#2B7555;--okbg:#DCEEE5;--mid:#9A5B00;--midbg:#FBE9CF;--bad:#B8412A;--badbg:#F6DFD8;
+  --bar:#C98500;--s1:#C98500;--s2:#D55181;--s3:#3987E5;--hover:rgba(0,0,0,.04);
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:"Archivo",system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0F0F0F;--panel:#1A1A1A;--panel2:#222222;--ink:#EDEDE8;--muted:#A3A39B;--faint:#77776F;--line:#3A3A36;--line2:#2A2A27;
+  --lamp:#FFD21F;--lampbg:#3A3000;--ok:#5DBB8E;--okbg:#17332A;--mid:#F0A34A;--midbg:#36240C;--bad:#E3775F;--badbg:#3C211B;--bar:#FFD21F;--hover:rgba(255,255,255,.04);color-scheme:dark;}}
+:root[data-theme="dark"]{
+  --bg:#0F0F0F;--panel:#1A1A1A;--panel2:#222222;--ink:#EDEDE8;--muted:#A3A39B;--faint:#77776F;--line:#3A3A36;--line2:#2A2A27;
+  --lamp:#FFD21F;--lampbg:#3A3000;--ok:#5DBB8E;--okbg:#17332A;--mid:#F0A34A;--midbg:#36240C;--bad:#E3775F;--badbg:#3C211B;--bar:#FFD21F;--hover:rgba(255,255,255,.04);color-scheme:dark;}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+.header{background:var(--panel);border-bottom:2px solid var(--lamp);padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:50;min-height:58px}
+.logo{display:flex;align-items:center;gap:12px;padding:10px 0}
+.logo-icon{width:34px;height:34px;background:var(--lamp);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#141414;font-size:19px;font-weight:800}
+.logo h1{font-size:17px;font-weight:700;font-stretch:112%}
+.logo small{display:block;font-size:12px;color:var(--faint);font-weight:400;margin-top:1px}
+.tabs{display:flex;gap:4px}
+.tabs button{background:none;border:0;border-bottom:3px solid transparent;padding:17px 14px 14px;cursor:pointer;color:var(--muted);font-size:14px;font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--lamp)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:7px 13px;border-radius:6px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);cursor:pointer;font-size:13px;white-space:nowrap}
+.btn:hover{color:var(--ink)}.btn-prim{background:var(--lamp);color:#141414;border-color:var(--lamp);font-weight:700}
+.main{padding:18px 24px 80px;max-width:1440px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:10px 14px}
+.bar label{display:inline-flex;gap:6px;align-items:center;font-size:13px;color:var(--muted)}
+.seg{display:inline-flex;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:3px;gap:2px}
+.seg button{background:none;border:0;color:var(--muted);padding:5px 11px;border-radius:6px;cursor:pointer;font-size:13px}
+.seg button[aria-pressed="true"]{background:var(--lamp);color:#141414;font-weight:700}
+select,.inp{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:6px 8px;font-size:13px}
+input[type=number]{background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 7px;font-size:13px;width:80px;text-align:right;font-family:var(--mono)}
+input[type=range]{accent-color:var(--lamp);width:100%}
+.grid2{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.2fr);gap:16px;align-items:start}
+@media(max-width:1000px){.grid2{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--line2);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card h2{font-size:14.5px;font-weight:700;font-stretch:108%;display:flex;gap:8px;align-items:center}
+.card h2 .n{background:var(--lamp);color:#141414;border-radius:5px;padding:0 7px;font-size:12px}
+.help{font-size:12.5px;color:var(--muted)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line2);border-left:4px solid var(--lamp);border-radius:10px;padding:12px 14px;min-width:0}
+.kpi .l{font-size:11.5px;color:var(--faint);text-transform:uppercase;letter-spacing:.4px;font-weight:600}
+.kpi .v{font-family:var(--mono);font-size:21px;font-weight:600;margin-top:2px}
+.kpi .s{font-size:12px;color:var(--muted)}
+.big{background:var(--lampbg);border:1px solid var(--lamp);border-radius:10px;padding:14px 16px}
+.big .k{font-size:12px;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);font-weight:700}
+.big .v{font-size:28px;font-weight:800;margin:3px 0}
+.pos{color:var(--ok)}.neg{color:var(--bad)}.midc{color:var(--mid)}
+.row{display:grid;grid-template-columns:1fr 130px 90px;gap:10px;align-items:center;margin:4px 0}
+.row label{font-size:13px}.row label small{display:block;color:var(--faint);font-size:11.5px}
+.row>div{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:12.5px;color:var(--muted)}
+.row input[type=number]{width:70px}
+table{border-collapse:collapse;width:100%;font-size:13px}
+th,td{padding:6px 7px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+th{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.3px;font-weight:600;background:var(--panel2);position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}
+tr.tot td{font-weight:700;border-top:2px solid var(--line)}
+tr.sec td{color:var(--faint);font-size:11.5px;text-transform:uppercase}
+.tbl{overflow:auto;max-height:640px;border:1px solid var(--line2);border-radius:8px}
+.tag{display:inline-block;font-size:11px;border-radius:10px;padding:1px 8px;font-weight:600}
+.g-estrella{background:var(--okbg);color:var(--ok)}.g-volumen{background:var(--panel2);color:var(--muted);border:1px solid var(--line)}
+.g-revisar{background:var(--badbg);color:var(--bad)}.g-cola{background:var(--midbg);color:var(--mid)}.g-medio{background:var(--panel2);color:var(--faint)}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--panel2);border-radius:14px;padding:3px 10px;font-size:12.5px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--lamp);color:#141414;border-color:var(--lamp);font-weight:700}
+.cap{display:grid;grid-template-columns:90px 1fr 120px;gap:10px;align-items:center;margin:6px 0}
+.track{height:14px;background:var(--panel2);border-radius:7px;position:relative;overflow:hidden;border:1px solid var(--line2)}
+.track i{position:absolute;left:0;top:0;bottom:0;border-radius:7px}
+.track b{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink);opacity:.5}
+.capin{display:flex;flex-wrap:wrap;gap:8px 14px;font-size:12.5px;color:var(--muted)}
+.capin input{width:70px}
+.aviso{background:var(--lampbg);border-left:4px solid var(--lamp);padding:10px 14px;border-radius:8px;font-size:13px}
+.aviso.err{background:var(--badbg);border-left-color:var(--bad)}
+.x{background:none;border:0;color:var(--faint);cursor:pointer;font-size:15px}.x:hover{color:var(--bad)}
+.mini td input[type=number]{width:64px}.mini td input[type=text]{width:100%;min-width:120px}
+.he{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin:6px 0 2px}
+.he label{display:flex;flex-direction:column;font-size:11px;color:var(--faint);gap:2px}.he input,.he select{width:100%}
+.imp{display:grid;grid-template-columns:170px 1fr 100px;gap:8px;align-items:center;font-size:13px;margin:4px 0}
+.imp .track b{left:50%}
+.formula{font-family:var(--mono);background:var(--panel2);border-radius:6px;padding:7px 10px;font-size:12.5px}
+details summary{cursor:pointer;color:var(--bar);font-weight:700}
+.vacio{padding:40px;text-align:center;color:var(--faint)}
+.foot{font-size:12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="logo"><div class="logo-icon">±</div><div><h1>Simulador</h1><small>Probá en teoría qué pasa con el resultado y el surtido · no cambia ningún dato</small></div></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="eerr">Estado de resultados</button>
+    <button role="tab" aria-selected="false" data-tab="surtido">Surtido por familias</button>
+  </div>
+  <a class="btn" href="/Paneldepaneles/">‹ Panel de Paneles</a>
+</div>
+<div class="main" id="main"><div class="vacio">Cargando datos…</div></div>
+<script>
+/* ════════════════════════════════════════════════════════════════
+   SIMULADOR (Panel de Paneles) — solo lectura, nada se guarda en la base.
+   Datos en vivo del Supabase del portal:
+     · tabla eerr (meses del panel Estado de Resultados; se usan los mismos cálculos que Spotty)
+     · rent_articulos, rent_ventas_mes, rent_parametros (panel Rentabilidad)
+   Estructura del EERR: se lee del panel publicado (EST_BASE); si no se puede, se usa la copia.
+   ════════════════════════════════════════════════════════════════ */
+const SB_URL = 'https://fzylibnqqjznaddgpsjt.supabase.co';
+const SB_KEY = 'sb_publishable_zHONcBODl6nbPiLS3TSrZw_D8MVJqeE';
+const DEMO = window.SIM_DEMO || null;
+const sb = DEMO ? null : window.supabase.createClient(SB_URL, SB_KEY);
+const EERR_URL = '/Panel-Estado-Resultados/estado_resultados_sincronizado.html';
+const EST_RESPALDO = [{"b":"ventas","t":"Ventas netas","l":[{"id":"ventas","n":"Ventas netas de bienes y servicios","s":"odoo","c":["4.1.1.01.010"]}]},{"b":"cmv","t":"CMV","l":[{"id":"cmv","n":"CMV","s":"costo"}]},{"sub":"cvv","t":"Costo de venta variable","f":["ventas","cmv"]},{"sub":"bruta","t":"Ganancia (pérdida) bruta","f":["ventas","cmv"]},{"b":"prod","t":"Gastos de producción","l":[{"id":"sueldos_prod","n":"Sueldos y SAC Producción","s":"sueldos"},{"id":"sac_prod","n":"SAC + Cargas Sociales","s":"formula","fx":{"base":"sueldos_prod","div":[2,6]}},{"id":"gv_prod","n":"Gastos Varios Producción","s":"odoo","c":["5.1.2.01.030"]},{"id":"gas_prod","n":"Servicio de Gas Producción","s":"odoo","c":["5.1.2.01.070"]},{"id":"mant_prod","n":"Mantenimiento y Reparaciones Producción","s":"odoo","c":["5.1.2.01.090"]}]},{"b":"com","t":"Gastos de comercialización","l":[{"id":"sueldos_com","n":"Sueldos y SAC Comercial","s":"sueldos"},{"id":"sac_com","n":"SAC + Cargas Sociales","s":"formula","fx":{"base":"sueldos_com","div":[2,6]}},{"id":"movilidad","n":"Movilidad y viáticos","s":"odoo","c":["5.2.1.01.050"]},{"id":"publicidad","n":"Publicidad","s":"odoo","c":["5.2.1.01.060"]},{"id":"comisiones","n":"Comisiones Pagadas","s":"odoo","c":["5.2.1.01.070"]},{"id":"hon_com","n":"Honorarios Comercial","s":"odoo","c":["5.2.1.01.110"]},{"id":"seg_com","n":"Seguros Comercial","s":"seguros"},{"id":"seg_flota","n":"Seguros Comercial Real Flota","s":"seguros"},{"id":"flete","n":"Flete/Expresos","s":"odoo","c":["5.2.1.01.140"]},{"id":"comex","n":"Gastos comex","s":"odoo","c":["5.2.1.01.150"]},{"id":"gcom","n":"Gastos comerciales","s":"odoo","c":["5.2.1.02.031"]}]},{"b":"adm","t":"Gastos de administración","l":[{"id":"sueldos_adm","n":"Sueldos y SAC Administrativos","s":"sueldos"},{"id":"sac_adm","n":"SAC + Cargas Sociales","s":"formula","fx":{"base":"sueldos_adm","div":[2,6]}},{"id":"gv_adm","n":"Gastos varios Administrativos","s":"odoo","c":["5.3.1.01.030"]},{"id":"alquileres","n":"Alquileres Administrativos","s":"odoo","c":["5.3.1.01.040"]},{"id":"luz","n":"Servicio Eléctrico Administrativos (Luz)","s":"odoo","c":["5.3.1.01.050","5.1.2.01.050"]},{"id":"internet","n":"Servicio de Internet","s":"odoo","c":["5.3.1.01.080"]},{"id":"sistema","n":"Sistema y Software","s":"odoo","c":["5.3.1.01.090"]},{"id":"hon_adm","n":"Honorarios Administración","s":"odoo","c":["5.3.1.01.110"]},{"id":"libreria","n":"Artículos de librería","s":"odoo","c":["5.3.1.01.120"]},{"id":"seg_adm","n":"Seguros Administración","s":"odoo","c":["5.3.1.01.130"]},{"id":"sellados","n":"Sellados y Certificaciones","s":"odoo","c":["5.3.1.01.140"]}]},{"b":"otros","t":"Otros gastos","l":[{"id":"gv_otros","n":"Gastos Varios","s":"odoo","c":["5.01.01.022"]},{"id":"descuentos","n":"Descuentos Otorgados","s":"odoo","c":["5.01.01.024"]},{"id":"hon_prod","n":"Honorarios Producción","s":"odoo","c":["5.1.2.01.110","5.1.2.01.100"]},{"id":"mant_limp","n":"Mantenimiento y limpieza","s":"odoo","c":["5.1.2.01.120"]},{"id":"seg_prod","n":"Seguros Producción","s":"odoo","c":["5.1.2.01.130"]},{"id":"obras_soc","n":"Obras Sociales","s":"odoo","c":["5.1.2.01.140"]},{"id":"iibb","n":"IIBB (Percepciones provinciales)","s":"bancos"},{"id":"imp_cheque","n":"Impuesto a los débitos y créditos bancarios","s":"bancos"},{"id":"com_banc","n":"Comisiones Bancarias + Imp. Sellos","s":"bancos"},{"id":"cargas","n":"Cargas Sociales","s":"sueldos"},{"id":"asimra","n":"Asimra","s":"sueldos","u":["spotsline"]},{"id":"asimra_vida","n":"Asimra Seguro de vida (Art. 18)","s":"sueldos","u":["spotsline"]},{"id":"uom","n":"UOM","s":"sueldos","u":["spotsline"]},{"id":"uom_vida","n":"UOM Seguro de vida y sepelio (Art. 52)","s":"sueldos","u":["spotsline"]},{"id":"sec","n":"SEC (Sindicato Empleados de Comercio)","s":"sueldos","u":["spl"]},{"id":"osecac","n":"OSECAC","s":"sueldos","u":["spl"]},{"id":"faecys","n":"FAECYS","s":"sueldos","u":["spl"]},{"id":"inacap","n":"INACAP","s":"sueldos","u":["spl"]},{"id":"ajuste_saldo","n":"Ajuste de saldo inicial","s":"odoo","c":["9.9.9.99.99"]}]},{"sub":"ebitda","t":"EBITDA","f":["bruta","prod","com","adm","otros"]},{"b":"fin","t":"Resultados financieros y por tenencia","l":[{"id":"descubierto","n":"Intereses por descubierto","s":"bancos"},{"id":"venta_valores","n":"Intereses por venta de valores","s":"bancos"},{"id":"prestamos","n":"Intereses préstamos bancarios","s":"cashflow"},{"id":"afip_planes","n":"Intereses AFIP Planes","s":"cashflow"},{"id":"afip_sct","n":"Intereses AFIP Sist. Ctas. Tributarias","s":"cashflow"},{"id":"arba","n":"Intereses moratoria ARBA","s":"cashflow"},{"id":"uom_mor","n":"Intereses moratoria UOM","s":"cashflow"},{"id":"asimra_mor","n":"Intereses moratoria ASIMRA / OSSIMRA","s":"cashflow"},{"id":"andina_mor","n":"Intereses moratoria ANDINA","s":"cashflow"},{"id":"sh_mor","n":"Intereses Seguridad e Higiene","s":"cashflow","cero":true},{"id":"dif_cambio","n":"Diferencias de cambio","s":"odoo","c":["4.2.1.01.020"]}]},{"b":"indem","t":"Indemnizaciones","l":[{"id":"despidos","n":"Despidos","s":"cashflow"},{"id":"acuerdos","n":"Acuerdos","s":"cashflow"}]},{"b":"otring","t":"Otros ingresos y egresos","l":[{"id":"redondeo","n":"Ajuste por redondeo","s":"odoo","c":["4.2.1.01.030"]},{"id":"incobrables","n":"Pérdida deudores incobrables","s":"odoo","c":["999000000003"]}]},{"sub":"antes","t":"Resultado antes del impuesto a las ganancias","f":["ebitda","fin","indem","otring"]},{"b":"imp","t":"Impuesto a las ganancias","l":[{"id":"imp_gan","n":"Impuesto a las ganancias","s":"odoo","c":[]}]},{"b":"ret","t":"Retiro de socios","l":[{"id":"ret_eduardo","n":"Eduardo Porcel","s":"socios"},{"id":"ret_facundo","n":"Facundo Porcel","s":"socios"},{"id":"ret_juanma","n":"Juan Manuel Porcel","s":"socios"},{"id":"tc_corp","n":"TC corporativas","s":"cashflow"}]},{"sub":"final","t":"Resultado final del ejercicio","f":["antes","imp","ret"]}];
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf1 = new Intl.NumberFormat('es-AR', {minimumFractionDigits:1, maximumFractionDigits:1});
+const nf0 = new Intl.NumberFormat('es-AR', {maximumFractionDigits:0});
+const M = (v, signo) => { const s = signo && v > 0 ? '+' : (v < 0 ? '−' : ''); const a = Math.abs(v || 0);
+  return s + (a >= 1e6 ? '$' + nf1.format(a/1e6) + 'M' : a >= 1e3 ? '$' + nf0.format(a/1e3) + 'k' : '$' + nf0.format(a)); };
+const P = (v, d=1) => (v < 0 ? '−' : '') + (d ? nf1 : nf0).format(Math.abs(v)) + '%';
+const H = v => nf0.format(v) + ' h';
+const MESES = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const nomMes = m => MESES[+m.slice(5,7)-1] + ' ' + m.slice(0,4);
+const leerLocal = (k, d) => { try { const v = JSON.parse(localStorage.getItem('sim_' + k)); return v ?? d; } catch (e) { return d; } };
+const guardarLocal = (k, v) => { try { localStorage.setItem('sim_' + k, JSON.stringify(v)); } catch (e) {} };
+const r2 = v => Math.round((v || 0) * 100) / 100;
+
+/* ───────── carga ───────── */
+async function todos(tabla, cols, orden){
+  if (DEMO) return DEMO[tabla] || [];
+  const out = [];
+  for (let d = 0; ; d += 1000){
+    let q = sb.from(tabla).select(cols); if (orden) q = q.order(orden);
+    const {data, error} = await q.range(d, d + 999);
+    if (error) throw new Error(tabla + ': ' + error.message);
+    out.push(...data); if (data.length < 1000) return out;
+  }
+}
+async function estructura(){
+  if (DEMO) return {est: EST_RESPALDO, origen: 'copia'};
+  try {
+    const html = await (await fetch(EERR_URL, {cache:'no-store'})).text();
+    const m = html.match(/const EST_BASE = (\[[\s\S]*?\]);\n/);
+    if (m) return {est: JSON.parse(m[1]), origen: 'panel EERR'};
+  } catch (e) {}
+  return {est: EST_RESPALDO, origen: 'copia del 18/11/2026'};
+}
+const D = {E: null, rent: null, errE: null, errR: null};
+async function cargarEERR(){
+  const [rows, {est: base, origen}] = await Promise.all([todos('eerr', 'id,valor,updated_at', 'id'), estructura()]);
+  const docs = {}; let config = {};
+  rows.forEach(x => { if (/^(spotsline|spl):\d{4}-\d{2}$/.test(x.id) && x.valor) docs[x.id] = x.valor; if (x.id === 'config' && x.valor) config = x.valor; });
+  const FIJO = new Set(['ventas','cmv','imp']);
+  const EST = JSON.parse(JSON.stringify(base));
+  const todas = {}; EST.forEach(s => s.l && s.l.forEach(l => todas[l.id] = l));
+  const ub = config.ubicacion || {}; const movidas = new Set();
+  Object.values(ub).forEach(ids => ids.forEach(id => todas[id] && movidas.add(id)));
+  EST.forEach(s => { if (!s.l || FIJO.has(s.b)) return; const b = s.l.filter(l => !movidas.has(l.id));
+    s.l = ub[s.b] ? [...ub[s.b].filter(id => todas[id]).map(id => todas[id]), ...b.filter(l => !ub[s.b].includes(l.id))] : b; });
+  const LINEAS = {}; EST.forEach(s => s.l && s.l.forEach(l => LINEAS[l.id] = {...l, b: s.b}));
+  return {docs, EST, LINEAS, origen};
+}
+// Valor de una línea en un mes para una empresa (misma lógica que el panel EERR / Spotty)
+function valorLinea(E, u, m, l){
+  if (l.u && !l.u.includes(u)) return 0;
+  const d = E.docs[u + ':' + m]; if (!d) return null;
+  if (d.estado === 'congelado') return (d.valores || {})[l.id] ?? 0;
+  if (l.s === 'formula') { const b = valorLinea(E, u, m, E.LINEAS[l.fx.base]); return b == null ? null : r2(l.fx.div.reduce((a, dv) => a / dv, b)); }
+  const man = (d.manual || {})[l.id];
+  if (l.s === 'odoo') {
+    if (d.odoo && Object.keys(d.odoo).length) {
+      const aj = ((d.ajustes || {})[l.id] || []).reduce((a, x) => a + x.v, 0);
+      return r2((l.c || []).reduce((a, c) => a + ((d.odoo[c] && d.odoo[c].v) || 0), 0) + aj);
+    }
+    return man == null ? null : man;
+  }
+  if (man == null) return l.cero ? 0 : null;
+  return man;
+}
+const mesesEERR = u => Object.keys(D.E.docs).filter(k => k.startsWith(u + ':')).map(k => k.slice(u.length + 1)).sort();
+const estadoMes = (u, m) => (D.E.docs[u + ':' + m] || {}).estado === 'congelado' ? 'cerrado' : 'abierto';
+async function cargarRent(){
+  const [arts, ven, par] = await Promise.all([
+    todos('rent_articulos', 'codigo,nombre,familia,precio_lista,materia_prima,seg_taller,seg_pintura,seg_armado', 'codigo'),
+    todos('rent_ventas_mes', 'mes,codigo,unidades,importe', 'mes'),
+    todos('rent_parametros', 'clave,valor,texto', 'clave')]);
+  const par2 = {}; par.forEach(p => par2[p.clave] = p);
+  return {arts, ven, par: par2};
+}
+/* ───────── estado (se recuerda en este navegador, no en la base) ───────── */
+const DEF = () => ({tab:'eerr', emp:'spotsline', base:'prom3', cls:{}, incSurt:true,
+  v:{sueldos:0, precio:0, desc:0, vol:0, mp:0, usd:0, flete:0, usdSpot:0, usdSpl:100}, cargas:30, he:[], gf:[],
+  sur:{per:'ult3', precioAll:0, volAll:0, fam:{}, moves:[], cap:{T:2300, P:700, A:1250}, adic:{T:0, P:0, A:0}, rend:90, vh:0, grupo:'todos', q:'', orden:'venta'}});
+let S = Object.assign(DEF(), leerLocal('estado', {}));
+S.v = Object.assign(DEF().v, S.v || {}); S.sur = Object.assign(DEF().sur, S.sur || {});
+const guardar = () => guardarLocal('estado', S);
+
+/* ═════════════ ESTADO DE RESULTADOS ═════════════ */
+const NO_OP = new Set(['fin','indem','otring','imp','ret']);
+function tipoDefault(b, id){
+  if (b === 'ventas') return 'ventas';
+  if (b === 'cmv') return 'cmv';
+  if (NO_OP.has(b)) return 'no_op';
+  if (['comisiones','iibb','imp_cheque','descuentos'].includes(id)) return 'var_venta';
+  if (id === 'flete') return 'var_vol';
+  if (/^(sueldos_|sac_)/.test(id) || ['cargas','asimra','asimra_vida','uom','uom_vida','sec','osecac','faecys','inacap','obras_soc'].includes(id)) return 'sueldos';
+  return 'fijo';
+}
+const TIPOS = {var_venta:'Variable (con la facturación)', var_vol:'Variable (con las unidades)', sueldos:'Fijo · sueldos', fijo:'Fijo', no_op:'No operativo'};
+const tipoDe = (u, b, id) => S.cls[u + '|' + id] || tipoDefault(b, id);
+const empresas = () => S.emp === 'todas' ? ['spotsline','spl'] : [S.emp];
+function mesesBase(u){
+  const cerrados = mesesEERR(u).filter(m => estadoMes(u, m) === 'cerrado');
+  if (S.base === 'prom3') return cerrados.slice(-3);
+  if (S.base === 'ult') return cerrados.slice(-1);
+  return mesesEERR(u).includes(S.base) ? [S.base] : cerrados.slice(-1);
+}
+function baseEmpresa(u){
+  const ms = mesesBase(u), L = [];
+  if (!ms.length) return {L, ms, V0: 0};
+  D.E.EST.forEach(s => s.l && s.l.forEach(l => {
+    let v = 0; ms.forEach(m => v += valorLinea(D.E, u, m, l) || 0);
+    L.push({b: s.b, id: l.id, n: l.n, v: v / ms.length});
+  }));
+  const V0 = L.filter(x => x.b === 'ventas').reduce((a, x) => a + x.v, 0);
+  return {L, ms, V0};
+}
+const heCosto = r => (+r.pers||0)*(+r.hs||0)*(+r.veces||0)*(+r.vh||0)*(1+(+r.rec||0)/100)*(1+(+S.cargas||0)/100);
+function simEmpresa(u, v, conExtras, conSurt){
+  const {L, V0, ms} = baseEmpresa(u);
+  const q = v.vol/100, p = v.precio/100, d = v.desc/100, mp = v.mp/100, usd = v.usd/100, fl = v.flete/100, su = v.sueldos/100;
+  const share = (u === 'spl' ? v.usdSpl : v.usdSpot) / 100;
+  const SF = conSurt && u === 'spotsline' ? SURT() : null;
+  const dV = SF ? SF.dV : 0, dMP = SF ? SF.dMP : 0;
+  const fV = V0 ? ((1+q)*(1+p)*(1-d)*V0 + dV) / V0 : 1;
+  const fU = V0 ? (1+q) * (1 + dV/V0) : 1;
+  const base = {cmv:0, var:0, fijo:0, no_op:0, extra:0}, sim = {cmv:0, var:0, fijo:0, no_op:0, extra:0}, lin = [];
+  L.forEach(x => {
+    if (x.b === 'ventas') return;
+    const t = tipoDe(u, x.b, x.id); let s = x.v;
+    if (t === 'cmv') s = x.v*(1+q)*(1+mp)*((1-share) + share*(1+usd)) - dMP;
+    else if (t === 'var_venta') s = x.v*fV;
+    else if (t === 'var_vol') s = x.v*fU*(1+fl);
+    else if (t === 'sueldos') s = x.v*(1+su);
+    const g = t === 'cmv' ? 'cmv' : (t === 'var_venta' || t === 'var_vol') ? 'var' : t === 'no_op' ? 'no_op' : 'fijo';
+    base[g] += x.v; sim[g] += s; lin.push({...x, t, s, u});
+  });
+  if (conExtras){ S.he.forEach(r => { if (r.emp === u) sim.extra -= heCosto(r); }); S.gf.forEach(r => { if (r.emp === u) sim.extra -= (+r.monto||0); }); }
+  if (SF) sim.extra -= SF.costoAdic + SF.costoExtra;
+  base.V = V0; sim.V = V0*(1+q)*(1+p)*(1-d) + dV;
+  [base, sim].forEach(o => { o.contrib = o.V + o.cmv + o.var; o.fijos = -(o.fijo + o.extra); o.ebitda = o.contrib - o.fijos; o.final = o.ebitda + o.no_op; o.mc = o.V ? o.contrib/o.V : 0; });
+  return {base, sim, lin, ms};
+}
+function simTotal(v, conExtras, conSurt){
+  const R = {base:{}, sim:{}, lin:[], ms:{}};
+  empresas().forEach(u => { const r = simEmpresa(u, v, conExtras, conSurt);
+    ['base','sim'].forEach(k => { for (const c in r[k]) if (c !== 'mc') R[k][c] = (R[k][c]||0) + r[k][c]; });
+    R.lin.push(...r.lin); R.ms[u] = r.ms; });
+  ['base','sim'].forEach(k => R[k].mc = R[k].V ? R[k].contrib/R[k].V : 0);
+  return R;
+}
+const CERO = () => ({...S.v, sueldos:0, precio:0, desc:0, vol:0, mp:0, usd:0, flete:0});
+
+const SLIDERS = [
+  ['Sueldos', [['sueldos','Aumento de sueldos','% sobre sueldos, SAC, cargas y sindicatos',-10,40,0.5,'%']]],
+  ['Precios y volumen', [['precio','Precio de lista','% de aumento (+) o baja (−)',-20,40,0.5,'%'],['desc','Descuento adicional','puntos extra sobre lo que ya se da',-10,20,0.5,'pp'],['vol','Volumen (unidades)','% más o menos unidades',-40,40,1,'%']]],
+  ['Costos y dólar', [['mp','Materia prima / mercadería','% sobre el CMV',-20,50,0.5,'%'],['usd','Dólar','% de variación',-30,80,1,'%'],['usdSpot','CMV de Spotsline en dólares','qué parte sigue al dólar',0,100,5,'%'],['usdSpl','CMV de SPL en dólares','importado: 100% por defecto',0,100,5,'%'],['flete','Tarifa de fletes','% de aumento',-30,80,1,'%']]],
+];
+function valorHoraSugerido(){
+  const r = baseEmpresa('spotsline'); const s = r.L.find(x => x.id === 'sueldos_adm');
+  return s ? Math.round(-s.v / 5 / 200 / 100) * 100 : 10000;
+}
+function renderEERR(){
+  const meses = [...new Set([...mesesEERR('spotsline'), ...mesesEERR('spl')])].sort().reverse();
+  const opts = `<option value="prom3"${S.base==='prom3'?' selected':''}>Promedio últimos 3 meses cerrados</option><option value="ult"${S.base==='ult'?' selected':''}>Último mes cerrado</option>` +
+    meses.map(m => `<option value="${m}"${S.base===m?' selected':''}>${nomMes(m)}</option>`).join('');
+  const optE = (sel) => ['spotsline','spl'].map(e => `<option value="${e}"${e===sel?' selected':''}>${e==='spl'?'SPL':'Spotsline'}</option>`).join('');
+  $('#main').innerHTML = `
+  <div class="bar">
+    <div class="seg" id="segEmp">${[['spotsline','Spotsline'],['spl','SPL'],['todas','Ambas']].map(([k,l]) => `<button data-v="${k}" aria-pressed="${S.emp===k}">${l}</button>`).join('')}</div>
+    <label>Base <select id="selBase">${opts}</select></label>
+    <span class="help" id="baseTxt"></span>
+    <span style="flex:1"></span>
+    <button class="btn" id="btnEjemplo">Ejemplo: sábado de administración</button>
+    <button class="btn" id="btnCero">Volver a cero</button>
+  </div>
+  <div id="avisos"></div>
+  <div class="grid2">
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="card"><h2><span class="n">1</span>Horas extras</h2>
+        <div class="help">Costo por mes = personas × horas × veces al mes × $ hora × (1 + recargo) × (1 + cargas sociales).</div>
+        <div id="heList"></div>
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+          <button class="btn" id="addHE">+ Agregar horas extras</button>
+          <label class="help">Cargas sociales <input type="number" id="cargas" value="${S.cargas}"> %</label></div>
+        <div class="help">💡 $ hora sugerido para administración: ${M(valorHoraSugerido())} (sueldos administrativos ÷ 5 personas ÷ 200 h). Poné el valor real.</div>
+      </div>
+      ${SLIDERS.map(([t, list], i) => `<div class="card"><h2><span class="n">${i+2}</span>${t}</h2>${list.map(([k,l,s,mn,mx,st,un]) => `
+        <div class="row" data-k="${k}"><label>${l}<small>${s}</small></label><input type="range" min="${mn}" max="${mx}" step="${st}" value="${S.v[k]}"><div><input type="number" step="${st}" value="${S.v[k]}"> ${un}</div></div>`).join('')}</div>`).join('')}
+      <div class="card"><h2><span class="n">5</span>Gastos fijos nuevos</h2><div class="help">Alquiler, una persona más, un servicio… (negativo = un gasto que se saca, por ejemplo un asesor)</div>
+        <table class="mini" id="gfTbl"></table><button class="btn" id="addGF" style="align-self:flex-start">+ Agregar gasto</button></div>
+      <div class="card"><h2><span class="n">6</span>Cambios del surtido</h2><div id="surtLink"></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:16px">
+      <div class="big"><div class="k" id="bigK"></div><div class="v" id="bigV"></div><div class="help" id="bigD"></div></div>
+      <div class="kpis" id="eKpis"></div>
+      <div class="card"><h2>Base vs. simulado (por mes)</h2><table id="eTbl"></table></div>
+      <div class="card"><h2>De dónde sale la diferencia</h2><div class="help">Efecto de cada variable por separado sobre el EBITDA del mes.</div><div id="eImp"></div></div>
+      <div class="card"><h2>Cómo calcula</h2>
+        <div class="formula">Facturación extra = pérdida de EBITDA ÷ margen de contribución %</div>
+        <div class="help">El margen de contribución es lo que queda de cada $1 facturado después de lo que se mueve con la venta (mercadería, comisiones, fletes, descuentos, IIBB e impuesto al cheque). Lo demás es fijo.</div>
+        <details><summary>Qué es fijo y qué es variable (se puede cambiar)</summary><table class="mini" id="clsTbl" style="margin-top:8px"></table></details>
+      </div>
+    </div>
+  </div>
+  <div class="foot">Estructura del EERR: ${esc(D.E.origen)}. Los meses abiertos usan los valores provisorios del panel EERR.</div>`;
+  pintarHE(); pintarGF(); enlazarEERR(); calcEERR();
+}
+function pintarHE(){
+  $('#heList').innerHTML = S.he.map((r, i) => `<div data-i="${i}" style="border-bottom:1px solid var(--line2);padding:6px 0">
+    <div style="display:flex;gap:6px"><input type="text" class="inp" data-f="desc" value="${esc(r.desc)}" style="flex:1"><select data-f="emp">${['spotsline','spl'].map(e => `<option value="${e}"${e===r.emp?' selected':''}>${e==='spl'?'SPL':'Spotsline'}</option>`).join('')}</select><button class="x" title="Quitar">✕</button></div>
+    <div class="he"><label>Personas<input type="number" data-f="pers" value="${r.pers}"></label><label>Horas<input type="number" data-f="hs" value="${r.hs}" step="0.5"></label><label>Veces/mes<input type="number" data-f="veces" value="${r.veces}"></label><label>$ hora<input type="number" data-f="vh" value="${r.vh}" step="100"></label><label>Recargo<select data-f="rec"><option value="50"${r.rec==50?' selected':''}>50%</option><option value="100"${r.rec==100?' selected':''}>100%</option></select></label><label>Costo/mes<b class="c" style="padding-top:5px;color:var(--ink)">${M(heCosto(r))}</b></label></div></div>`).join('') || '<div class="help">Sin horas extras.</div>';
+}
+function pintarGF(){
+  $('#gfTbl').innerHTML = '<tr><th>Concepto</th><th>Empresa</th><th>$ por mes</th><th></th></tr>' + (S.gf.map((r, i) => `<tr data-i="${i}"><td><input type="text" class="inp" data-f="desc" value="${esc(r.desc)}"></td><td><select data-f="emp">${['spotsline','spl'].map(e => `<option value="${e}"${e===r.emp?' selected':''}>${e==='spl'?'SPL':'Spotsline'}</option>`).join('')}</select></td><td><input type="number" data-f="monto" value="${r.monto}" step="50000" style="width:110px"></td><td><button class="x">✕</button></td></tr>`).join('') || '<tr><td colspan="4" class="help">Sin gastos nuevos.</td></tr>');
+}
+function enlazarEERR(){
+  $('#segEmp').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.emp = b.dataset.v; guardar(); renderEERR(); };
+  $('#selBase').onchange = e => { S.base = e.target.value; guardar(); renderEERR(); };
+  $$('.row[data-k]').forEach(row => { const k = row.dataset.k, r = row.querySelector('input[type=range]'), n = row.querySelector('input[type=number]');
+    r.oninput = () => { n.value = r.value; S.v[k] = +r.value; guardar(); calcEERR(); };
+    n.oninput = () => { r.value = n.value; S.v[k] = +n.value || 0; guardar(); calcEERR(); }; });
+  $('#cargas').oninput = e => { S.cargas = +e.target.value || 0; guardar(); $$('#heList [data-i]').forEach(d => d.querySelector('.c').textContent = M(heCosto(S.he[+d.dataset.i]))); calcEERR(); };
+  const lista = (sel, arr, repintar) => {
+    const el = $(sel);
+    el.oninput = el.onchange = ev => { const w = ev.target.closest('[data-i]'), f = ev.target.dataset.f; if (!w || !f) return;
+      arr()[+w.dataset.i][f] = ev.target.type === 'number' ? (+ev.target.value || 0) : ev.target.value; guardar();
+      const c = w.querySelector('.c'); if (c) c.textContent = M(heCosto(arr()[+w.dataset.i])); calcEERR(); };
+    el.onclick = ev => { if (!ev.target.classList.contains('x')) return; arr().splice(+ev.target.closest('[data-i]').dataset.i, 1); guardar(); repintar(); calcEERR(); };
+  };
+  lista('#heList', () => S.he, pintarHE); lista('#gfTbl', () => S.gf, pintarGF);
+  $('#addHE').onclick = () => { S.he.push({desc:'Horas extras', emp: S.emp === 'spl' ? 'spl' : 'spotsline', pers:1, hs:4, veces:4, vh: valorHoraSugerido(), rec:50}); guardar(); pintarHE(); calcEERR(); };
+  $('#addGF').onclick = () => { S.gf.push({desc:'Gasto nuevo', emp: S.emp === 'spl' ? 'spl' : 'spotsline', monto:1000000}); guardar(); pintarGF(); calcEERR(); };
+  $('#btnCero').onclick = () => { const d = DEF(); S.v = d.v; S.he = []; S.gf = []; S.cargas = 30; guardar(); renderEERR(); };
+  $('#btnEjemplo').onclick = () => { const d = DEF(); S.v = d.v; S.gf = []; S.emp = 'spotsline'; S.he = [{desc:'Administración — sábado', emp:'spotsline', pers:3, hs:4, veces:4, vh: valorHoraSugerido(), rec:50}]; guardar(); renderEERR(); };
+  $('#clsTbl').onchange = ev => { const k = ev.target.dataset.key; if (!k) return; S.cls[k] = ev.target.value; guardar(); calcEERR(); };
+}
+function calcEERR(){
+  const R = simTotal(S.v, true, S.incSurt), B = R.base, X = R.sim, dE = X.ebitda - B.ebitda;
+  const txt = empresas().map(u => `${u === 'spl' ? 'SPL' : 'Spotsline'}: ${(R.ms[u] || []).map(m => MESES[+m.slice(5,7)-1].slice(0,3).toLowerCase() + ' ' + m.slice(2,4)).join(', ') || 'sin meses cerrados'}`).join(' · ');
+  $('#baseTxt').textContent = txt;
+  const abiertos = empresas().flatMap(u => (R.ms[u] || []).filter(m => estadoMes(u, m) === 'abierto').map(m => (u === 'spl' ? 'SPL ' : 'Spotsline ') + nomMes(m)));
+  $('#avisos').innerHTML = abiertos.length ? `<div class="aviso">La base incluye ${abiertos.join(', ')}, que está <b>abierto</b> en el EERR: los números pueden cambiar.</div>` : '';
+  if (Math.abs(dE) < 1){ $('#bigK').textContent = 'Sin cambios'; $('#bigV').textContent = 'Mové alguna variable'; $('#bigV').className = 'v'; $('#bigD').textContent = ''; }
+  else if (dE < 0){ const extra = X.mc > 0 ? -dE / X.mc : Infinity;
+    $('#bigK').textContent = 'Para ganar lo mismo que en la base, hay que facturar';
+    $('#bigV').textContent = isFinite(extra) ? M(extra) + ' más por mes' : 'No alcanza vendiendo más'; $('#bigV').className = 'v neg';
+    $('#bigD').innerHTML = isFinite(extra) ? `El EBITDA baja ${M(-dE)} por mes. Con un margen de contribución de ${P(X.mc*100)}, cada $1 extra deja $${(X.mc).toLocaleString('es-AR',{maximumFractionDigits:2})}. Es ${P(extra/X.V*100)} más de facturación.` : 'El margen de contribución quedó en cero o negativo.';
+  } else { const menos = X.mc > 0 ? dE / X.mc : 0;
+    $('#bigK').textContent = 'Con estos cambios se gana más'; $('#bigV').textContent = M(dE, true) + ' de EBITDA por mes'; $('#bigV').className = 'v pos';
+    $('#bigD').textContent = `Se podría facturar hasta ${M(menos)} menos (${P(menos/X.V*100)}) y quedar igual que en la base.`; }
+  const pe = X.mc > 0 ? X.fijos / X.mc : Infinity, peB = B.mc > 0 ? B.fijos / B.mc : Infinity;
+  $('#eKpis').innerHTML = `
+    <div class="kpi"><div class="l">EBITDA por mes</div><div class="v ${X.ebitda<0?'neg':'pos'}">${M(X.ebitda)}</div><div class="s">Base ${M(B.ebitda)} · ${P(B.V?B.ebitda/B.V*100:0)} → ${P(X.V?X.ebitda/X.V*100:0)}</div></div>
+    <div class="kpi"><div class="l">Margen de contribución</div><div class="v">${P(X.mc*100)}</div><div class="s">Base ${P(B.mc*100)}</div></div>
+    <div class="kpi"><div class="l">Punto de equilibrio</div><div class="v">${isFinite(pe)?M(pe):'—'}</div><div class="s">Facturación para EBITDA 0 · base ${isFinite(peB)?M(peB):'—'}<br>Hoy ${M(X.V)} ${isFinite(pe)?(X.V>=pe?'<span class="pos">('+P((X.V/pe-1)*100)+' arriba)</span>':'<span class="neg">('+P((1-X.V/pe)*100)+' abajo)</span>'):''}</div></div>`;
+  const filas = [['Ventas netas', B.V, X.V, 't'], ['Mercadería (CMV)', B.cmv, X.cmv], ['Gastos variables (comisiones, fletes, desc., IIBB, cheque)', B.var, X.var], ['Contribución', B.contrib, X.contrib, 't'], ['Margen de contribución %', B.mc*100, X.mc*100, 'p'], ['Gastos fijos (sueldos y estructura)', B.fijo, X.fijo], ['Horas extras, gastos nuevos y surtido', B.extra, X.extra], ['EBITDA', B.ebitda, X.ebitda, 't'], ['No operativo (intereses, indemniz., retiros, ajustes)', B.no_op, X.no_op], ['Resultado final', B.final, X.final, 't']];
+  $('#eTbl').innerHTML = '<tr><th></th><th>Base</th><th>Simulado</th><th>Diferencia</th></tr>' + filas.map(([n, b, s, t]) => {
+    if (t === 'p') return `<tr><td>${n}</td><td>${P(b)}</td><td>${P(s)}</td><td class="${s-b<0?'neg':s-b>0?'pos':''}">${Math.abs(s-b)<0.005?'—':P(s-b)+' pp'}</td></tr>`;
+    const d = s - b; return `<tr class="${t?'tot':''}"><td>${n}</td><td>${M(b)}</td><td>${M(s)}</td><td class="${d<-0.5?'neg':d>0.5?'pos':''}">${Math.abs(d)<0.5?'—':M(d,true)}</td></tr>`; }).join('');
+  // impactos
+  const b0 = simTotal(CERO(), false, false).sim.ebitda, imp = [];
+  const heOn = () => simTotal(CERO(), true, false).sim.ebitda - b0;
+  const gfBk = S.gf, heBk = S.he;
+  S.gf = []; const eHE = heOn(); S.gf = gfBk; S.he = []; const eGF = heOn(); S.he = heBk;
+  if (Math.abs(eHE) >= 1) imp.push(['Horas extras', eHE]); if (Math.abs(eGF) >= 1) imp.push(['Gastos fijos nuevos', eGF]);
+  [['Aumento de sueldos','sueldos'],['Precio de lista','precio'],['Descuento adicional','desc'],['Volumen','vol'],['Materia prima','mp'],['Dólar','usd'],['Fletes','flete']].forEach(([n, k]) => {
+    if (!S.v[k]) return; const e = simTotal({...CERO(), [k]: S.v[k]}, false, false).sim.ebitda - b0; if (Math.abs(e) >= 1) imp.push([n, e]); });
+  if (S.incSurt && empresas().includes('spotsline')) { const e = simTotal(CERO(), false, true).sim.ebitda - b0; if (Math.abs(e) >= 1) imp.push(['Surtido (familias)', e]); }
+  const mx = Math.max(1, ...imp.map(x => Math.abs(x[1])));
+  $('#eImp').innerHTML = imp.map(([n, e]) => { const w = Math.abs(e)/mx*50;
+    return `<div class="imp"><div>${n}</div><div class="track"><b></b><i style="${e<0?`right:50%;left:auto;width:${w}%;background:var(--bad)`:`left:50%;width:${w}%;background:var(--ok)`}"></i></div><div class="${e<0?'neg':'pos'}" style="text-align:right">${M(e,true)}</div></div>`; }).join('') || '<div class="help">Todavía no hay cambios.</div>';
+  // surtido
+  const SF = SURT();
+  $('#surtLink').innerHTML = `<label class="help" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="incSurt" ${S.incSurt?'checked':''}> Sumar al resultado de Spotsline lo que se armó en la solapa <b>Surtido por familias</b></label>
+    <div class="help">Venta ${M(SF.dV, true)} · mercadería ${M(-SF.dMP, true)} · horas adicionales ${M(-SF.costoAdic, true)} · horas extras para cubrir la capacidad ${M(-SF.costoExtra, true)} por mes.${SF.cambios ? '' : ' (Sin cambios cargados en el surtido.)'}</div>`;
+  $('#incSurt').onchange = e => { S.incSurt = e.target.checked; guardar(); calcEERR(); };
+  // clasificación
+  const varias = empresas().length > 1;
+  $('#clsTbl').innerHTML = `<tr><th>Línea</th>${varias?'<th>Empresa</th>':''}<th>Base/mes</th><th>Tipo</th></tr>` + R.lin.map(x => `<tr><td style="white-space:normal">${esc(x.n)}</td>${varias?`<td>${x.u==='spl'?'SPL':'Spotsline'}</td>`:''}<td>${M(x.v)}</td><td>${x.t==='cmv'?'<span class="help">Mercadería</span>':`<select data-key="${esc(x.u+'|'+x.id)}">${Object.entries(TIPOS).map(([k,l]) => `<option value="${k}"${k===x.t?' selected':''}>${l}</option>`).join('')}</select>`}</td></tr>`).join('');
+}
+
+/* ═════════════ SURTIDO POR FAMILIAS ═════════════ */
+const SECT = [['T','Taller','seg_taller'],['P','Pintura','seg_pintura'],['A','Armado','seg_armado']];
+function mesesRent(){
+  const ms = [...new Set(D.rent.ven.map(r => r.mes))].sort();
+  const h = (D.rent.par.ventas_hasta || {}).texto || ''; const m = h.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  const enCurso = k => m && `${m[3]}-${m[2].padStart(2,'0')}` === k && +m[1] < new Date(+m[3], +m[2], 0).getDate();
+  return {todos: ms, completos: ms.filter(k => !enCurso(k))};
+}
+function periodo(){
+  const {completos} = mesesRent();
+  return S.sur.per === 'ult6' ? completos.slice(-6) : S.sur.per === 'todo' ? completos : completos.slice(-3);
+}
+let FAMB = null, FAMB_KEY = '';
+function famBase(){
+  const ms = periodo(), key = ms.join(',');
+  if (FAMB && FAMB_KEY === key) return FAMB;
+  const art = {}; D.rent.arts.forEach(a => art[a.codigo] = a);
+  const F = {}, n = ms.length || 1, set = new Set(ms);
+  D.rent.ven.forEach(r => {
+    if (!set.has(r.mes)) return; const a = art[r.codigo]; const fam = (a && a.familia) || 'Sin familia';
+    const f = F[fam] || (F[fam] = {fam, V:0, U:0, MP:0, T:0, P:0, A:0, cods:new Set(), faltaMO:0});
+    const u = +r.unidades || 0;
+    f.V += (+r.importe || 0)/n; f.U += u/n; f.MP += u*(a ? +a.materia_prima || 0 : 0)/n; f.cods.add(r.codigo);
+    SECT.forEach(([k,, c]) => { const s = a ? a[c] : null; if (s == null) f.faltaMO += u/n; else f[k] += u*(+s)/3600/n; });
+  });
+  const L = Object.values(F).filter(f => f.V > 0);
+  const tot = L.reduce((t, f) => ({V: t.V + f.V, MP: t.MP + f.MP, h: t.h + f.T + f.P + f.A}), {V:0, MP:0, h:0});
+  const prom = tot.h ? (tot.V - tot.MP) / tot.h : 0;
+  L.forEach(f => { f.h = f.T + f.P + f.A; f.cmp = f.V - f.MP; f.mg = f.V ? f.cmp / f.V : 0; f.xh = f.h ? f.cmp / f.h : null; f.xa = f.A > 0.01 ? f.cmp / f.A : null; f.share = tot.V ? f.V / tot.V : 0;
+    f.grupo = f.share < 0.002 ? 'cola' : f.xh == null || f.xh >= prom*1.25 ? 'estrella' : f.xh < prom*0.75 ? 'revisar' : f.share >= 0.015 ? 'volumen' : 'medio'; });
+  FAMB = {L, tot, prom, ms}; FAMB_KEY = key; return FAMB;
+}
+const GRUPOS = {estrella:'⭐ Estrella', volumen:'🧱 Volumen', medio:'Intermedio', revisar:'⚠️ Revisar', cola:'🪶 Cola'};
+function valorHoraProd(){
+  if (S.sur.vh > 0) return S.sur.vh;
+  const r = D.E ? baseEmpresa('spotsline') : null; const s = r && r.L.find(x => x.id === 'sueldos_prod');
+  const pagas = S.sur.cap.T + S.sur.cap.P + S.sur.cap.A;
+  return s && pagas ? Math.round(-s.v / pagas / 100) * 100 : 14000;
+}
+// Simulación del surtido (pesos por mes). Devuelve también lo que se suma al EERR de Spotsline.
+function SURT(){
+  if (!D.rent) return {dV:0, dMP:0, costoAdic:0, costoExtra:0, cambios:false, fams:[], hb:{T:0,P:0,A:0}, hs:{T:0,P:0,A:0}};
+  const {L} = famBase(), su = S.sur, pa = su.precioAll/100, va = su.volAll/100;
+  const ins = {}, outs = {}; (su.moves || []).forEach(m => { if (!m.de || !m.a || !(+m.monto > 0) || m.de === m.a) return; outs[m.de] = (outs[m.de]||0) + +m.monto; ins[m.a] = (ins[m.a]||0) + +m.monto; });
+  const hb = {T:0,P:0,A:0}, hs = {T:0,P:0,A:0}; let V0 = 0, V1 = 0, MP0 = 0, MP1 = 0, cambios = false;
+  const fams = L.map(f => {
+    const c = su.fam[f.fam] || {}; const off = !!c.off, pf = (1+pa)*(1+(+c.precio||0)/100), uf = off ? 0 : (1+va)*(1+(+c.vol||0)/100);
+    const Vq = Math.max(0, f.V*uf + (ins[f.fam]||0) - (outs[f.fam]||0)); const r = f.V ? Vq / f.V : 0;
+    const o = {...f, c, r, Vs: Vq*pf, MPs: f.MP*r, Ts: f.T*r, Ps: f.P*r, As: f.A*r};
+    V0 += f.V; V1 += o.Vs; MP0 += f.MP; MP1 += o.MPs; SECT.forEach(([k]) => { hb[k] += f[k]; hs[k] += o[k+'s']; });
+    if (Math.abs(o.Vs - f.V) > 1) cambios = true; return o; });
+  const rend = (su.rend || 100)/100, vh = valorHoraProd(), cg = 1 + (+S.cargas||0)/100;
+  const cap = {}, falta = {}; let costoExtra = 0, costoAdic = 0;
+  SECT.forEach(([k]) => { cap[k] = ((+su.cap[k]||0) + (+su.adic[k]||0)) * rend; falta[k] = Math.max(0, hs[k] - cap[k]) - Math.max(0, hb[k] - cap[k]);
+    falta[k] = Math.max(0, falta[k]); costoExtra += falta[k] / rend * vh * 1.5 * cg; costoAdic += (+su.adic[k]||0) * vh * cg; });
+  if (costoAdic > 0) cambios = true;
+  return {dV: V1 - V0, dMP: MP1 - MP0, V0, V1, MP0, MP1, costoAdic, costoExtra, cambios, fams, hb, hs, cap, falta, vh};
+}
+function ebitdaSpot(conSurt){ if (!D.E) return 0; return simEmpresa('spotsline', S.v, true, conSurt).sim.ebitda; }
+
+function renderSurtido(){
+  if (!D.rent){ $('#main').innerHTML = `<div class="aviso err">No se pudieron leer las tablas de Rentabilidad. ${esc(D.errR || '')}</div>`; return; }
+  const {completos} = mesesRent();
+  $('#main').innerHTML = `
+  <div class="bar">
+    <label>Período base <select id="sPer"><option value="ult3"${S.sur.per==='ult3'?' selected':''}>Últimos 3 meses</option><option value="ult6"${S.sur.per==='ult6'?' selected':''}>Últimos 6 meses</option><option value="todo"${S.sur.per==='todo'?' selected':''}>Todo (${completos.length} meses)</option></select></label>
+    <span class="help" id="sPerTxt"></span><span style="flex:1"></span>
+    <label>Precio de todas <input type="number" id="sPA" value="${S.sur.precioAll}" step="1"> %</label>
+    <label>Volumen de todas <input type="number" id="sVA" value="${S.sur.volAll}" step="1"> %</label>
+    <button class="btn" id="sReset">Restablecer surtido</button>
+  </div>
+  <div class="kpis" id="sKpis"></div>
+  <div class="grid2">
+    <div class="card"><h2><span class="n">1</span>Capacidad de la fábrica</h2>
+      <div class="help">Horas estándar por mes (segundos de cada artículo × unidades) contra las horas que se pueden hacer: (horas pagas + adicionales) × rendimiento.</div>
+      <div id="sCap"></div>
+      <div class="capin">${SECT.map(([k, n]) => `<label>${n}: pagas <input type="number" data-cap="${k}" value="${S.sur.cap[k]}" step="50"> + adicionales <input type="number" data-adic="${k}" value="${S.sur.adic[k]}" step="10"> h</label>`).join('')}
+        <label>Rendimiento <input type="number" id="sRend" value="${S.sur.rend}" step="1"> %</label>
+        <label>$ hora de fábrica <input type="number" id="sVh" value="${S.sur.vh || ''}" placeholder="${valorHoraProd()}" step="100" style="width:90px"></label></div>
+      <div class="help">Las horas adicionales (gente nueva o polivalentes) se cuentan como costo fijo. Si un sector se pasa de su capacidad, lo que falta se calcula como horas extras al 50% + cargas.</div>
+    </div>
+    <div class="card"><h2><span class="n">2</span>Mover la mezcla</h2>
+      <div class="help">Pasar venta de una familia a otra, en $ por mes a precios de hoy. Ej.: de BILINE 1 a LINE PLAFON 1L.</div>
+      <div id="sMoves"></div><button class="btn" id="sAddMove" style="align-self:flex-start">+ Agregar movimiento</button>
+    </div>
+  </div>
+  <div class="card"><h2><span class="n">3</span>Familias</h2>
+    <div class="help">Cambiá el precio o el volumen de cada familia, o discontinuala. "$ por hora" = (venta − materia prima) ÷ horas estándar; el promedio es <b id="sProm"></b>. ⭐ deja más de 1,25 veces el promedio por hora · ⚠️ menos de 0,75 · 🪶 vende menos del 0,2% del total.</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="chips" id="sChips">${[['todos','Todas'],...Object.entries(GRUPOS)].map(([k,l]) => `<span class="chip" data-g="${k}" aria-pressed="${S.sur.grupo===k}">${l}</span>`).join('')}</div>
+      <input type="search" class="inp" id="sQ" placeholder="Buscar familia…" value="${esc(S.sur.q)}" style="flex:1;min-width:160px">
+      <label class="help">Ordenar <select id="sOrd"><option value="venta">Mayor venta</option><option value="xh">$ por hora (mejor)</option><option value="xhasc">$ por hora (peor)</option><option value="h">Más horas</option><option value="delta">Mayor cambio</option></select></label>
+    </div>
+    <div class="tbl"><table id="sTbl"></table></div>
+  </div>
+  <div class="foot">Datos: panel Rentabilidad (materia prima = costo de Odoo; horas = segundos estándar de Producción). Venta = entregado por mes de la orden. Supuesto: cambiar el precio no cambia las unidades (no hay elasticidad).</div>`;
+  $('#sOrd').value = S.sur.orden;
+  enlazarSurtido(); calcSurtido();
+}
+function enlazarSurtido(){
+  const re = () => { guardar(); calcSurtido(); };
+  $('#sPer').onchange = e => { S.sur.per = e.target.value; re(); };
+  $('#sPA').onchange = e => { S.sur.precioAll = +e.target.value || 0; re(); };
+  $('#sVA').onchange = e => { S.sur.volAll = +e.target.value || 0; re(); };
+  $('#sRend').onchange = e => { S.sur.rend = Math.max(1, +e.target.value || 100); re(); };
+  $('#sVh').onchange = e => { S.sur.vh = +e.target.value || 0; re(); };
+  $$('[data-cap]').forEach(i => i.onchange = () => { S.sur.cap[i.dataset.cap] = +i.value || 0; re(); });
+  $$('[data-adic]').forEach(i => i.onchange = () => { S.sur.adic[i.dataset.adic] = +i.value || 0; re(); });
+  $('#sReset').onclick = () => { const k = S.sur.cap, a = S.sur.rend; S.sur = Object.assign(DEF().sur, {cap: k, rend: a}); guardar(); renderSurtido(); };
+  $('#sChips').onclick = e => { const c = e.target.closest('[data-g]'); if (!c) return; S.sur.grupo = c.dataset.g; $$('#sChips .chip').forEach(x => x.setAttribute('aria-pressed', x === c)); re(); };
+  $('#sQ').oninput = e => { S.sur.q = e.target.value; re(); };
+  $('#sOrd').onchange = e => { S.sur.orden = e.target.value; re(); };
+  $('#sAddMove').onclick = () => { S.sur.moves.push({de:'', a:'', monto:1000000}); re(); };
+  $('#sMoves').onchange = e => { const w = e.target.closest('[data-i]'), f = e.target.dataset.f; if (!w || !f) return; S.sur.moves[+w.dataset.i][f] = f === 'monto' ? (+e.target.value || 0) : e.target.value; re(); };
+  $('#sMoves').onclick = e => { if (!e.target.classList.contains('x')) return; S.sur.moves.splice(+e.target.closest('[data-i]').dataset.i, 1); re(); };
+  $('#sTbl').onchange = e => { const w = e.target.closest('[data-fam]'), f = e.target.dataset.f; if (!w || !f) return;
+    const c = S.sur.fam[w.dataset.fam] || (S.sur.fam[w.dataset.fam] = {}); c[f] = f === 'off' ? e.target.checked : (+e.target.value || 0);
+    if (!c.off && !c.precio && !c.vol) delete S.sur.fam[w.dataset.fam]; re(); };
+}
+function calcSurtido(){
+  const B = famBase(), R = SURT();
+  $('#sPerTxt').textContent = B.ms.length ? `${nomMes(B.ms[0])} a ${nomMes(B.ms[B.ms.length-1])} · promedio por mes` : 'sin meses';
+  $('#sProm').textContent = M(B.prom) + ' por hora';
+  const c0 = R.V0 - R.MP0, c1 = R.V1 - R.MP1;
+  const eSin = ebitdaSpot(false), eCon = ebitdaSpot(true);
+  const usoA = R.cap.A ? R.hs.A / R.cap.A : 0;
+  $('#sKpis').innerHTML = `
+    <div class="kpi"><div class="l">Venta por mes</div><div class="v">${M(R.V1)}</div><div class="s">Base ${M(R.V0)} · ${M(R.dV, true)}</div></div>
+    <div class="kpi"><div class="l">Venta − materia prima</div><div class="v">${M(c1)}</div><div class="s">${P(R.V1 ? c1/R.V1*100 : 0)} de la venta · ${M(c1 - c0, true)}</div></div>
+    <div class="kpi"><div class="l">Armado (cuello de botella)</div><div class="v ${usoA>1?'neg':usoA>0.9?'midc':''}">${P(usoA*100, 0)}</div><div class="s">${H(R.hs.A)} de ${H(R.cap.A)} posibles</div></div>
+    <div class="kpi"><div class="l">EBITDA Spotsline por mes</div><div class="v ${eCon-eSin<0?'neg':eCon-eSin>0?'pos':''}">${M(eCon - eSin, true)}</div><div class="s">${D.E ? `por el surtido (con comisiones, fletes y horas): ${M(eSin)} → ${M(eCon)}` : 'sin datos del EERR'}</div></div>`;
+  $('#sCap').innerHTML = SECT.map(([k, n]) => { const cap = R.cap[k] || 1, ub = R.hb[k]/cap, us = R.hs[k]/cap, mx = Math.max(1.2, us + 0.05);
+    const col = us > 1 ? 'var(--bad)' : us > 0.9 ? 'var(--mid)' : 'var(--ok)';
+    return `<div class="cap"><div><b>${n}</b></div><div class="track"><i style="width:${Math.min(100, us/mx*100)}%;background:${col}"></i><b style="left:${1/mx*100}%"></b></div><div style="text-align:right;font-size:12.5px"><b class="${us>1?'neg':''}">${P(us*100,0)}</b> <span class="help">(base ${P(ub*100,0)})</span><br><span class="help">${H(R.hs[k])} / ${H(cap)}</span></div></div>` +
+      (R.falta[k] > 0 ? `<div class="aviso err" style="margin:2px 0 6px">${n}: faltan ${H(R.falta[k])} estándar por mes → ${M(R.falta[k]/((S.sur.rend||100)/100)*R.vh*1.5*(1+S.cargas/100))} en horas extras (o esa venta se entrega más tarde).</div>` : ''); }).join('') +
+    `<div class="help">La línea vertical es el 100% de la capacidad. $ hora de fábrica usado: ${M(R.vh)}.</div>`;
+  const opciones = sel => '<option value="">Elegí…</option>' + B.L.slice().sort((a, b) => a.fam.localeCompare(b.fam)).map(f => `<option value="${esc(f.fam)}"${f.fam===sel?' selected':''}>${esc(f.fam)}</option>`).join('');
+  const fx = {}; R.fams.forEach(f => fx[f.fam] = f);
+  $('#sMoves').innerHTML = (S.sur.moves.map((m, i) => { const a = fx[m.de], b = fx[m.a]; let det = '';
+    if (a && b && m.monto > 0){ const hA = a.A / a.V * m.monto, hB = b.A / b.V * m.monto, dC = (b.mg - a.mg) * m.monto;
+      det = `<span class="help">Armado: ${hB - hA <= 0 ? 'libera ' + H(hA - hB) : 'usa ' + H(hB - hA) + ' más'} · venta − MP ${M(dC, true)} por mes</span>`; }
+    return `<div data-i="${i}" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-bottom:1px solid var(--line2);padding:6px 0">De <select data-f="de">${opciones(m.de)}</select> a <select data-f="a">${opciones(m.a)}</select> <input type="number" data-f="monto" value="${m.monto}" step="500000" style="width:110px"> $/mes <button class="x">✕</button> ${det}</div>`; }).join('')) || '<div class="help">Sin movimientos.</div>';
+  // tabla
+  const q = S.sur.q.trim().toLowerCase();
+  let fs = R.fams.filter(f => (S.sur.grupo === 'todos' || f.grupo === S.sur.grupo) && (!q || f.fam.toLowerCase().includes(q)));
+  const ord = {venta: (a, b) => b.V - a.V, xh: (a, b) => (b.xh ?? 1e12) - (a.xh ?? 1e12), xhasc: (a, b) => (a.xh ?? 1e12) - (b.xh ?? 1e12), h: (a, b) => b.h - a.h, delta: (a, b) => Math.abs(b.Vs - b.V) - Math.abs(a.Vs - a.V)}[S.sur.orden];
+  fs.sort(ord);
+  $('#sTbl').innerHTML = `<tr><th>Familia</th><th>Grupo</th><th>Venta/mes</th><th>% s/MP</th><th>$ por hora</th><th>$ por h armado</th><th>Horas/mes (T·P·A)</th><th>Precio %</th><th>Volumen %</th><th>Discontinuar</th><th>Venta simulada</th><th>Δ venta − MP</th></tr>` +
+    fs.map(f => { const d = (f.Vs - f.MPs) - f.cmp;
+      return `<tr data-fam="${esc(f.fam)}"><td><b>${esc(f.fam)}</b> <span class="help">${f.cods.size} cód.${f.faltaMO > 0 ? ' · falta MO' : ''}</span></td><td><span class="tag g-${f.grupo}">${GRUPOS[f.grupo]}</span></td>
+        <td>${M(f.V)}</td><td>${P(f.mg*100,0)}</td><td>${f.xh == null ? '—' : M(f.xh)}</td><td>${f.xa == null ? '—' : M(f.xa)}</td><td class="help">${nf0.format(f.T)} · ${nf0.format(f.P)} · ${nf0.format(f.A)}</td>
+        <td><input type="number" data-f="precio" value="${f.c.precio || ''}" placeholder="0" step="1" style="width:62px"></td>
+        <td><input type="number" data-f="vol" value="${f.c.vol || ''}" placeholder="0" step="5" style="width:62px"></td>
+        <td style="text-align:center"><input type="checkbox" data-f="off" ${f.c.off ? 'checked' : ''}></td>
+        <td class="${f.Vs < f.V - 1 ? 'neg' : f.Vs > f.V + 1 ? 'pos' : ''}">${M(f.Vs)}</td><td class="${d < -1 ? 'neg' : d > 1 ? 'pos' : ''}">${Math.abs(d) < 1 ? '—' : M(d, true)}</td></tr>`; }).join('') +
+    `<tr class="tot"><td>Total (${fs.length} familias)</td><td></td><td>${M(fs.reduce((a, f) => a + f.V, 0))}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>${M(fs.reduce((a, f) => a + f.Vs, 0))}</td><td>${M(fs.reduce((a, f) => a + (f.Vs - f.MPs) - f.cmp, 0), true)}</td></tr>`;
+}
+
+/* ═════════════ arranque ═════════════ */
+function render(){ $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
+  if (S.tab === 'surtido') renderSurtido();
+  else if (!D.E) $('#main').innerHTML = `<div class="aviso err">No se pudo leer el Estado de resultados. ${esc(D.errE || '')}</div>`;
+  else renderEERR(); }
+$$('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; guardar(); render(); });
+(async function(){
+  try { if (!DEMO) await (window.PORTAL_ACCESO || Promise.resolve()); } catch (e) {}
+  await Promise.all([
+    cargarEERR().then(x => D.E = x).catch(e => { D.errE = e.message; console.error(e); }),
+    cargarRent().then(x => D.rent = x).catch(e => { D.errR = e.message; console.error(e); })]);
+  render();
+})();
+</script>
+</body>
+</html>
