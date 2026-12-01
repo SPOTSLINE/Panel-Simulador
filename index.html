@@ -434,7 +434,7 @@ function famBase(){
     f.grupo = f.share < 0.002 ? 'cola' : f.xh == null || f.xh >= prom*1.25 ? 'estrella' : f.xh < prom*0.75 ? 'revisar' : f.share >= 0.015 ? 'volumen' : 'medio'; });
   FAMB = {L, tot, prom, ms}; FAMB_KEY = key; return FAMB;
 }
-const GRUPOS = {estrella:'⭐ Estrella', volumen:'🧱 Volumen', medio:'Intermedio', revisar:'⚠️ Revisar', cola:'🪶 Cola'};
+const GRUPOS = {estrella:'⭐ Estrella', volumen:'🧱 Volumen', medio:'Intermedio', revisar:'⚠️ Revisar', cola:'🍂 Cola'};
 function valorHoraProd(){
   if (S.sur.vh > 0) return S.sur.vh;
   const r = D.E ? baseEmpresa('spotsline') : null; const s = r && r.L.find(x => x.id === 'sueldos_prod');
@@ -489,7 +489,7 @@ function renderSurtido(){
     </div>
   </div>
   <div class="card"><h2><span class="n">3</span>Familias</h2>
-    <div class="help">Cambiá el precio o el volumen de cada familia, o discontinuala. "$ por hora" = (venta − materia prima) ÷ horas estándar; el promedio es <b id="sProm"></b>. ⭐ deja más de 1,25 veces el promedio por hora · ⚠️ menos de 0,75 · 🪶 vende menos del 0,2% del total.</div>
+    <div class="help">Cambiá el precio o el volumen de cada familia, o discontinuala. "$ por hora" = (venta − materia prima) ÷ horas estándar; el promedio es <b id="sProm"></b>. ⭐ deja más de 1,25 veces el promedio por hora · ⚠️ menos de 0,75 · 🍂 vende menos del 0,2% del total.</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <div class="chips" id="sChips">${[['todos','Todas'],...Object.entries(GRUPOS)].map(([k,l]) => `<span class="chip" data-g="${k}" aria-pressed="${S.sur.grupo===k}">${l}</span>`).join('')}</div>
       <input type="search" class="inp" id="sQ" placeholder="Buscar familia…" value="${esc(S.sur.q)}" style="flex:1;min-width:160px">
