@@ -99,10 +99,11 @@ details summary{cursor:pointer;color:var(--bar);font-weight:700}
 </head>
 <body>
 <div class="header">
-  <div class="logo"><div class="logo-icon">±</div><div><h1>Simulador</h1><small>Probá en teoría qué pasa con el resultado y el surtido · no cambia ningún dato</small></div></div>
+  <div class="logo"><div class="logo-icon">±</div><div><h1>Simulador</h1><small>Probá en teoría qué pasa con el resultado, el surtido y la lista de precios · no cambia ningún dato</small></div></div>
   <div class="tabs" role="tablist">
     <button role="tab" aria-selected="true" data-tab="eerr">Estado de resultados</button>
     <button role="tab" aria-selected="false" data-tab="surtido">Surtido por familias</button>
+    <button role="tab" aria-selected="false" data-tab="lista">Lista simulada</button>
   </div>
   <a class="btn" href="/Paneldepaneles/">‹ Panel de Paneles</a>
 </div>
@@ -202,9 +203,10 @@ async function cargarRent(){
 /* ───────── estado (se recuerda en este navegador, no en la base) ───────── */
 const DEF = () => ({tab:'eerr', emp:'spotsline', base:'prom3', cls:{}, incSurt:true,
   v:{sueldos:0, precio:0, desc:0, vol:0, mp:0, usd:0, flete:0, usdSpot:0, usdSpl:100}, cargas:30, he:[], gf:[],
-  sur:{per:'ult3', precioAll:0, volAll:0, fam:{}, moves:[], cap:{T:2300, P:700, A:1250}, adic:{T:0, P:0, A:0}, rend:90, vh:0, grupo:'todos', q:'', orden:'venta'}});
+  sur:{per:'ult3', precioAll:0, volAll:0, fam:{}, moves:[], cap:{T:2300, P:700, A:1250}, adic:{T:0, P:0, A:0}, rend:90, vh:0, grupo:'todos', q:'', orden:'venta'},
+  lista:{gral:0, reglas:[], inc:true, q:'', ver:'todos'}});
 let S = Object.assign(DEF(), leerLocal('estado', {}));
-S.v = Object.assign(DEF().v, S.v || {}); S.sur = Object.assign(DEF().sur, S.sur || {});
+S.v = Object.assign(DEF().v, S.v || {}); S.sur = Object.assign(DEF().sur, S.sur || {}); S.lista = Object.assign(DEF().lista, S.lista || {});
 const guardar = () => guardarLocal('estado', S);
 
 /* ═════════════ ESTADO DE RESULTADOS ═════════════ */
@@ -238,13 +240,14 @@ function baseEmpresa(u){
   return {L, ms, V0};
 }
 const heCosto = r => (+r.pers||0)*(+r.hs||0)*(+r.veces||0)*(+r.vh||0)*(1+(+r.rec||0)/100)*(1+(+S.cargas||0)/100);
-function simEmpresa(u, v, conExtras, conSurt){
+function simEmpresa(u, v, conExtras, conSurt, conLista){
   const {L, V0, ms} = baseEmpresa(u);
   const q = v.vol/100, p = v.precio/100, d = v.desc/100, mp = v.mp/100, usd = v.usd/100, fl = v.flete/100, su = v.sueldos/100;
   const share = (u === 'spl' ? v.usdSpl : v.usdSpot) / 100;
   const SF = conSurt && u === 'spotsline' ? SURT() : null;
   const dV = SF ? SF.dV : 0, dMP = SF ? SF.dMP : 0;
-  const fV = V0 ? ((1+q)*(1+p)*(1-d)*V0 + dV) / V0 : 1;
+  const dL = conLista && u === 'spotsline' ? LISTA_EERR(V0).dL*(1+q)*(1-d) : 0;   // aumento de la lista simulada (precio, no unidades)
+  const fV = V0 ? ((1+q)*(1+p)*(1-d)*V0 + dV + dL) / V0 : 1;
   const fU = V0 ? (1+q) * (1 + dV/V0) : 1;
   const base = {cmv:0, var:0, fijo:0, no_op:0, extra:0}, sim = {cmv:0, var:0, fijo:0, no_op:0, extra:0}, lin = [];
   L.forEach(x => {
@@ -259,13 +262,13 @@ function simEmpresa(u, v, conExtras, conSurt){
   });
   if (conExtras){ S.he.forEach(r => { if (r.emp === u) sim.extra -= heCosto(r); }); S.gf.forEach(r => { if (r.emp === u) sim.extra -= (+r.monto||0); }); }
   if (SF) sim.extra -= SF.costoAdic + SF.costoExtra;
-  base.V = V0; sim.V = V0*(1+q)*(1+p)*(1-d) + dV;
+  base.V = V0; sim.V = V0*(1+q)*(1+p)*(1-d) + dV + dL;
   [base, sim].forEach(o => { o.contrib = o.V + o.cmv + o.var; o.fijos = -(o.fijo + o.extra); o.ebitda = o.contrib - o.fijos; o.final = o.ebitda + o.no_op; o.mc = o.V ? o.contrib/o.V : 0; });
   return {base, sim, lin, ms};
 }
-function simTotal(v, conExtras, conSurt){
+function simTotal(v, conExtras, conSurt, conLista){
   const R = {base:{}, sim:{}, lin:[], ms:{}};
-  empresas().forEach(u => { const r = simEmpresa(u, v, conExtras, conSurt);
+  empresas().forEach(u => { const r = simEmpresa(u, v, conExtras, conSurt, conLista);
     ['base','sim'].forEach(k => { for (const c in r[k]) if (c !== 'mc') R[k][c] = (R[k][c]||0) + r[k][c]; });
     R.lin.push(...r.lin); R.ms[u] = r.ms; });
   ['base','sim'].forEach(k => R[k].mc = R[k].V ? R[k].contrib/R[k].V : 0);
@@ -312,6 +315,7 @@ function renderEERR(){
       <div class="card"><h2><span class="n">5</span>Gastos fijos nuevos</h2><div class="help">Alquiler, una persona más, un servicio… (negativo = un gasto que se saca, por ejemplo un asesor)</div>
         <table class="mini" id="gfTbl"></table><button class="btn" id="addGF" style="align-self:flex-start">+ Agregar gasto</button></div>
       <div class="card"><h2><span class="n">6</span>Cambios del surtido</h2><div id="surtLink"></div></div>
+      <div class="card"><h2><span class="n">7</span>Lista de precios simulada</h2><div id="listaLink"></div></div>
     </div>
     <div style="display:flex;flex-direction:column;gap:16px">
       <div class="big"><div class="k" id="bigK"></div><div class="v" id="bigV"></div><div class="help" id="bigD"></div></div>
@@ -358,7 +362,7 @@ function enlazarEERR(){
   $('#clsTbl').onchange = ev => { const k = ev.target.dataset.key; if (!k) return; S.cls[k] = ev.target.value; guardar(); calcEERR(); };
 }
 function calcEERR(){
-  const R = simTotal(S.v, true, S.incSurt), B = R.base, X = R.sim, dE = X.ebitda - B.ebitda;
+  const R = simTotal(S.v, true, S.incSurt, S.lista.inc), B = R.base, X = R.sim, dE = X.ebitda - B.ebitda;
   const txt = empresas().map(u => `${u === 'spl' ? 'SPL' : 'Spotsline'}: ${(R.ms[u] || []).map(m => MESES[+m.slice(5,7)-1].slice(0,3).toLowerCase() + ' ' + m.slice(2,4)).join(', ') || 'sin meses cerrados'}`).join(' · ');
   $('#baseTxt').textContent = txt;
   const abiertos = empresas().flatMap(u => (R.ms[u] || []).filter(m => estadoMes(u, m) === 'abierto').map(m => (u === 'spl' ? 'SPL ' : 'Spotsline ') + nomMes(m)));
@@ -389,6 +393,7 @@ function calcEERR(){
   [['Aumento de sueldos','sueldos'],['Precio de lista','precio'],['Descuento adicional','desc'],['Volumen','vol'],['Materia prima','mp'],['Dólar','usd'],['Fletes','flete']].forEach(([n, k]) => {
     if (!S.v[k]) return; const e = simTotal({...CERO(), [k]: S.v[k]}, false, false).sim.ebitda - b0; if (Math.abs(e) >= 1) imp.push([n, e]); });
   if (S.incSurt && empresas().includes('spotsline')) { const e = simTotal(CERO(), false, true).sim.ebitda - b0; if (Math.abs(e) >= 1) imp.push(['Surtido (familias)', e]); }
+  if (S.lista.inc && empresas().includes('spotsline')) { const e = simTotal(CERO(), false, false, true).sim.ebitda - b0; if (Math.abs(e) >= 1) imp.push(['Lista simulada', e]); }
   const mx = Math.max(1, ...imp.map(x => Math.abs(x[1])));
   $('#eImp').innerHTML = imp.map(([n, e]) => { const w = Math.abs(e)/mx*50;
     return `<div class="imp"><div>${n}</div><div class="track"><b></b><i style="${e<0?`right:50%;left:auto;width:${w}%;background:var(--bad)`:`left:50%;width:${w}%;background:var(--ok)`}"></i></div><div class="${e<0?'neg':'pos'}" style="text-align:right">${M(e,true)}</div></div>`; }).join('') || '<div class="help">Todavía no hay cambios.</div>';
@@ -397,6 +402,10 @@ function calcEERR(){
   $('#surtLink').innerHTML = `<label class="help" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="incSurt" ${S.incSurt?'checked':''}> Sumar al resultado de Spotsline lo que se armó en la solapa <b>Surtido por familias</b></label>
     <div class="help">Venta ${M(SF.dV, true)} · mercadería ${M(-SF.dMP, true)} · horas adicionales ${M(-SF.costoAdic, true)} · horas extras para cubrir la capacidad ${M(-SF.costoExtra, true)} por mes.${SF.cambios ? '' : ' (Sin cambios cargados en el surtido.)'}</div>`;
   $('#incSurt').onchange = e => { S.incSurt = e.target.checked; guardar(); calcEERR(); };
+  const LE = empresas().includes('spotsline') ? LISTA_EERR(baseEmpresa('spotsline').V0) : null;
+  $('#listaLink').innerHTML = `<label class="help" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="incLista" ${S.lista.inc?'checked':''}> Sumar a las ventas de Spotsline el aumento de la solapa <b>Lista simulada</b></label>
+    <div class="help">${LE && LE.cambios ? `Aumento promedio ${P(LE.pct*100)} → ventas ${M(LE.dL, true)} por mes (mismas unidades). ${S.v.precio ? '<span class="neg">Ojo: también tenés cargado "Precio de lista" arriba; se suman los dos.</span>' : ''}` : 'Sin cambios cargados en la lista.'}</div>`;
+  $('#incLista').onchange = e => { S.lista.inc = e.target.checked; guardar(); calcEERR(); };
   // clasificación
   const varias = empresas().length > 1;
   $('#clsTbl').innerHTML = `<tr><th>Línea</th>${varias?'<th>Empresa</th>':''}<th>Base/mes</th><th>Tipo</th></tr>` + R.lin.map(x => `<tr><td style="white-space:normal">${esc(x.n)}</td>${varias?`<td>${x.u==='spl'?'SPL':'Spotsline'}</td>`:''}<td>${M(x.v)}</td><td>${x.t==='cmv'?'<span class="help">Mercadería</span>':`<select data-key="${esc(x.u+'|'+x.id)}">${Object.entries(TIPOS).map(([k,l]) => `<option value="${k}"${k===x.t?' selected':''}>${l}</option>`).join('')}</select>`}</td></tr>`).join('');
@@ -460,7 +469,7 @@ function SURT(){
   if (costoAdic > 0) cambios = true;
   return {dV: V1 - V0, dMP: MP1 - MP0, V0, V1, MP0, MP1, costoAdic, costoExtra, cambios, fams, hb, hs, cap, falta, vh};
 }
-function ebitdaSpot(conSurt){ if (!D.E) return 0; return simEmpresa('spotsline', S.v, true, conSurt).sim.ebitda; }
+function ebitdaSpot(conSurt){ if (!D.E) return 0; return simEmpresa('spotsline', S.v, true, conSurt, S.lista.inc).sim.ebitda; }
 
 function renderSurtido(){
   if (!D.rent){ $('#main').innerHTML = `<div class="aviso err">No se pudieron leer las tablas de Rentabilidad. ${esc(D.errR || '')}</div>`; return; }
@@ -560,9 +569,176 @@ function calcSurtido(){
     `<tr class="tot"><td>Total (${fs.length} familias)</td><td></td><td>${M(fs.reduce((a, f) => a + f.V, 0))}</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td>${M(fs.reduce((a, f) => a + f.Vs, 0))}</td><td>${M(fs.reduce((a, f) => a + (f.Vs - f.MPs) - f.cmp, 0), true)}</td></tr>`;
 }
 
+/* ═════════════ LISTA SIMULADA ═════════════
+   Aumento general + excepciones por familia o por código (con * como comodín).
+   Base: venta entregada de los últimos 3 meses completos del panel Rentabilidad (rent_ventas_mes),
+   mismas unidades y mismos costos. Lo que Spotsline vende fuera del módulo Rentabilidad
+   toma el aumento general cuando se suma al Estado de resultados. */
+const ESC_DIC26 = () => ({gral:5, reglas:[
+  {t:'fam', v:'P43', p:5}, {t:'fam', v:'BILINE 1', p:5}, {t:'fam', v:'BILINE 2', p:5}, {t:'fam', v:'BILINE 3', p:5},
+  {t:'fam', v:'BOX EMBUTIDO 1L', p:5}, {t:'fam', v:'FAROL MEDIANO', p:5}, {t:'fam', v:'FAROL CHICO', p:5},
+  {t:'fam', v:'SENDA 400', p:5}, {t:'fam', v:'SENDA 600', p:5}, {t:'fam', v:'LISTON 1X105', p:15},
+  {t:'cod', v:'AXIS*DIC', p:3}, {t:'fam', v:'BOX EMBUTIDO 4L LINEAL', p:5}]});
+const patron = v => new RegExp('^' + String(v).trim().replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*'), 'i');
+function reglasLista(){
+  return (S.lista.reglas || []).map((r, i) => ({...r, i, vu: String(r.v || '').trim().toUpperCase()}))
+    .filter(r => r.vu).map(r => ({...r, re: r.t === 'cod' ? patron(r.v) : null}));
+}
+function pctDe(cod, fam, R){
+  for (const r of R) if (r.t === 'cod' && r.re.test(cod)) return {p: (+r.p || 0)/100, r};
+  const F = String(fam || '').trim().toUpperCase();
+  if (F) for (const r of R) if (r.t === 'fam' && r.vu === F) return {p: (+r.p || 0)/100, r};
+  return {p: (+S.lista.gral || 0)/100, r: null};
+}
+let LB = null, LB_KEY = '';
+function listaBase(){
+  const ms = mesesRent().completos.slice(-3), key = ms.join(',') + '|' + D.rent.ven.length;
+  if (LB && LB_KEY === key) return LB;
+  const art = {}; D.rent.arts.forEach(a => art[a.codigo] = a);
+  const C = {}, n = ms.length || 1, set = new Set(ms);
+  D.rent.ven.forEach(r => { if (!set.has(r.mes)) return;
+    const c = C[r.codigo] || (C[r.codigo] = {V:0, U:0}); c.V += (+r.importe || 0)/n; c.U += (+r.unidades || 0)/n; });
+  LB = {ms, art, C}; LB_KEY = key; return LB;
+}
+function LISTA(){
+  const R = reglasLista(), {ms, art, C} = listaBase(), vh = valorHoraProd();
+  const fila = (cod, a) => { const {p, r} = pctDe(cod, a ? a.familia : '', R); const v = C[cod] || {V:0, U:0};
+    const pl = a ? +a.precio_lista || 0 : null, seg = a ? SECT.reduce((s, [,, c]) => s + (+a[c] || 0), 0) : 0;
+    return {cod, nom: a ? a.nombre : '(vendido, no está en Rentabilidad)', fam: a ? a.familia || '' : '', fuera: !a,
+      pl, p, r, pn: pl == null ? null : Math.round(pl*(1+p)), V: v.V, U: v.U, Vs: v.V*(1+p),
+      mp: a ? (+a.materia_prima || 0)*v.U : 0, mo: seg/3600*v.U*vh}; };
+  const filas = [...D.rent.arts.map(a => fila(a.codigo, a)), ...Object.keys(C).filter(c => !art[c]).map(c => fila(c, null))];
+  const t = filas.reduce((o, f) => ({V0: o.V0 + f.V, V1: o.V1 + f.Vs, MP: o.MP + f.mp, MO: o.MO + f.mo}), {V0:0, V1:0, MP:0, MO:0});
+  const G = {}; filas.forEach(f => { const k = f.r ? 'r' + f.r.i : 'gral';
+    const g = G[k] || (G[k] = {k, r: f.r, p: f.p, n:0, V:0, Vs:0}); g.n++; g.V += f.V; g.Vs += f.Vs; });
+  const cambios = !!(+S.lista.gral) || R.some(r => +r.p);
+  return {ms, filas, ...t, grupos: Object.values(G), cambios, vh, R};
+}
+// Efecto en las ventas de Spotsline del EERR: artículos del módulo con su %, el resto con el aumento general.
+function LISTA_EERR(V0e){
+  const g = (+S.lista.gral || 0)/100;
+  if (!D.rent) return {dL: V0e*g, pct: g, cambios: !!g, resto: V0e, Vm: 0};
+  const L = LISTA(), resto = Math.max(0, V0e - L.V0), dL = (L.V1 - L.V0) + resto*g;
+  return {dL, pct: V0e ? dL/V0e : 0, cambios: L.cambios, resto, Vm: L.V0};
+}
+const nomRegla = r => !r ? 'Aumento general' : r.t === 'cod' ? 'Código ' + r.v : r.v;
+
+function renderLista(){
+  if (!D.rent){ $('#main').innerHTML = `<div class="aviso err">No se pudieron leer las tablas de Rentabilidad. ${esc(D.errR || '')}</div>`; return; }
+  const fams = [...new Set(D.rent.arts.map(a => a.familia).filter(Boolean))].sort();
+  $('#main').innerHTML = `
+  <div class="bar">
+    <label>Aumento general <input type="number" id="lG" value="${S.lista.gral}" step="0.5"> %</label>
+    <span class="help" id="lPer"></span><span style="flex:1"></span>
+    <label class="help" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="lInc" ${S.lista.inc?'checked':''}> Sumar al Estado de resultados</label>
+    <button class="btn" id="lEsc">Cargar escenario Dic-26</button>
+    <button class="btn" id="lCero">Volver a cero</button>
+    <button class="btn" id="lXls">⬇ Bajar Excel</button>
+  </div>
+  <div id="lAvisos"></div>
+  <div class="kpis" id="lKpis"></div>
+  <div class="grid2">
+    <div class="card"><h2><span class="n">1</span>Excepciones</h2>
+      <div class="help">Por familia (las del panel Rentabilidad) o por código. En código, <b>*</b> es comodín y se compara desde el principio: <b>AXIS*DIC</b> toma AXIS2DIC, AXIS3DIC-NT-RU, etc. Si un código entra en dos reglas gana la de código, después la de familia y si no, el aumento general.</div>
+      <table class="mini" id="lReg"></table>
+      <datalist id="lFams">${fams.map(f => `<option value="${esc(f)}">`).join('')}</datalist>
+      <button class="btn" id="lAdd" style="align-self:flex-start">+ Agregar excepción</button>
+    </div>
+    <div class="card"><h2><span class="n">2</span>Impacto por regla</h2>
+      <div class="help">Venta promedio por mes de los artículos fabricados (panel Rentabilidad), con las mismas unidades.</div>
+      <table class="mini" id="lGrp"></table></div>
+  </div>
+  <div class="card"><h2><span class="n">3</span>Lista de precios simulada</h2>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <div class="chips" id="lChips">${[['todos','Todos'],['exc','Solo excepciones'],['vend','Con venta en el período']].map(([k,l]) => `<span class="chip" data-v="${k}" aria-pressed="${S.lista.ver===k}">${l}</span>`).join('')}</div>
+      <input type="search" class="inp" id="lQ" placeholder="Buscar código, artículo o familia…" value="${esc(S.lista.q)}" style="flex:1;min-width:180px"></div>
+    <div class="tbl"><table id="lTbl"></table></div>
+  </div>
+  <div class="foot">Lista actual = precio de lista del panel Rentabilidad (sin IVA). Lista simulada redondeada a pesos. Mano de obra = horas estándar × $ hora de fábrica de la solapa Surtido. Supuesto: mismas unidades y mismos costos (no hay elasticidad). En el Estado de resultados, lo que Spotsline vende fuera del módulo Rentabilidad toma el aumento general.</div>`;
+  enlazarLista(); calcLista();
+}
+function enlazarLista(){
+  const re = () => { guardar(); calcLista(); };
+  $('#lG').onchange = e => { S.lista.gral = +e.target.value || 0; re(); };
+  $('#lInc').onchange = e => { S.lista.inc = e.target.checked; re(); };
+  $('#lEsc').onclick = () => { Object.assign(S.lista, ESC_DIC26()); guardar(); renderLista(); };
+  $('#lCero').onclick = () => { S.lista.gral = 0; S.lista.reglas = []; guardar(); renderLista(); };
+  $('#lAdd').onclick = () => { S.lista.reglas.push({t:'fam', v:'', p:S.lista.gral || 0}); re(); };
+  $('#lReg').onchange = e => { const w = e.target.closest('[data-i]'), f = e.target.dataset.f; if (!w || !f) return;
+    S.lista.reglas[+w.dataset.i][f] = f === 'p' ? (+e.target.value || 0) : e.target.value; re(); };
+  $('#lReg').onclick = e => { if (!e.target.classList.contains('x')) return; S.lista.reglas.splice(+e.target.closest('[data-i]').dataset.i, 1); re(); };
+  $('#lChips').onclick = e => { const c = e.target.closest('[data-v]'); if (!c) return; S.lista.ver = c.dataset.v; $$('#lChips .chip').forEach(x => x.setAttribute('aria-pressed', x === c)); re(); };
+  $('#lQ').oninput = e => { S.lista.q = e.target.value; guardar(); pintarListaTbl(LISTA()); };
+  $('#lXls').onclick = bajarListaExcel;
+}
+function calcLista(){
+  const L = LISTA();
+  $('#lPer').textContent = L.ms.length ? `Base: ${nomMes(L.ms[0])} a ${nomMes(L.ms[L.ms.length-1])} · promedio por mes` : 'Sin meses completos en Rentabilidad';
+  const c0 = L.V0 - L.MP - L.MO, c1 = L.V1 - L.MP - L.MO, pct = L.V0 ? (L.V1/L.V0 - 1) : 0;
+  let eK = '<div class="kpi"><div class="l">EBITDA Spotsline por mes</div><div class="v">—</div><div class="s">Sin datos del Estado de resultados</div></div>';
+  let aviso = '';
+  if (D.E){
+    const b = baseEmpresa('spotsline'), LE = LISTA_EERR(b.V0);
+    const e0 = simEmpresa('spotsline', S.v, true, S.incSurt, false).sim, e1 = simEmpresa('spotsline', S.v, true, S.incSurt, true).sim;
+    eK = `<div class="kpi"><div class="l">EBITDA Spotsline por mes</div><div class="v ${e1.ebitda<0?'neg':'pos'}">${M(e1.ebitda)}</div><div class="s">Sin la lista ${M(e0.ebitda)} · ${M(e1.ebitda - e0.ebitda, true)}<br>Ventas totales ${M(e0.V)} → ${M(e1.V)} (${P(LE.pct*100)})</div></div>`;
+    if (!S.lista.inc) aviso = '<div class="aviso">No está tildado "Sumar al Estado de resultados": la solapa Estado de resultados no muestra este aumento.</div>';
+    else if (S.v.precio) aviso = `<div class="aviso">En Estado de resultados también está cargado "Precio de lista" en ${P(S.v.precio)}: se suma a esta lista.</div>`;
+  }
+  $('#lAvisos').innerHTML = aviso;
+  $('#lKpis').innerHTML = `
+    <div class="kpi"><div class="l">Venta por mes (fabricados)</div><div class="v">${M(L.V1)}</div><div class="s">Base ${M(L.V0)} · ${M(L.V1 - L.V0, true)} · aumento promedio ${P(pct*100)}</div></div>
+    <div class="kpi"><div class="l">Venta − MP − MO (fabricados)</div><div class="v">${M(c1)}</div><div class="s">${P(L.V1 ? c1/L.V1*100 : 0)} de la venta · base ${P(L.V0 ? c0/L.V0*100 : 0)} · ${M(c1 - c0, true)}</div></div>
+    ${eK}`;
+  const cuenta = {}; L.filas.forEach(f => { if (f.r) { const c = cuenta[f.r.i] || (cuenta[f.r.i] = {n:0, V:0}); c.n++; c.V += f.V; } });
+  $('#lReg').innerHTML = '<tr><th>Tipo</th><th>Familia o código</th><th>Aumento</th><th>Alcance</th><th></th></tr>' + (S.lista.reglas.map((r, i) => { const c = cuenta[i];
+    return `<tr data-i="${i}"><td><select data-f="t"><option value="fam"${r.t==='fam'?' selected':''}>Familia</option><option value="cod"${r.t==='cod'?' selected':''}>Código</option></select></td>
+      <td><input type="text" class="inp" data-f="v" value="${esc(r.v)}" ${r.t==='fam'?'list="lFams"':''} placeholder="${r.t==='fam'?'Ej.: LISTON 1X105':'Ej.: AXIS*DIC'}" style="width:170px"></td>
+      <td><input type="number" data-f="p" value="${r.p}" step="0.5" style="width:62px"> %</td>
+      <td class="help">${!String(r.v||'').trim() ? '—' : c ? `${c.n} cód. · ${M(c.V)}/mes` : '<span class="neg">No encontró ningún código</span>'}</td><td><button class="x">✕</button></td></tr>`; }).join('') || '<tr><td colspan="5" class="help">Sin excepciones: todo sube el aumento general.</td></tr>');
+  const gs = L.grupos.slice().sort((a, b) => b.V - a.V);
+  $('#lGrp').innerHTML = '<tr><th>Regla</th><th>Aumento</th><th>Cód.</th><th>Venta/mes</th><th>Simulada</th><th>Diferencia</th></tr>' + gs.map(g =>
+    `<tr><td>${esc(nomRegla(g.r))}</td><td>${P(g.p*100)}</td><td>${g.n}</td><td>${M(g.V)}</td><td>${M(g.Vs)}</td><td class="${g.Vs-g.V>0.5?'pos':g.Vs-g.V<-0.5?'neg':''}">${Math.abs(g.Vs-g.V)<0.5?'—':M(g.Vs-g.V, true)}</td></tr>`).join('') +
+    `<tr class="tot"><td>Total</td><td>${P(pct*100)}</td><td>${L.filas.length}</td><td>${M(L.V0)}</td><td>${M(L.V1)}</td><td>${M(L.V1 - L.V0, true)}</td></tr>`;
+  pintarListaTbl(L);
+}
+function pintarListaTbl(L){
+  const q = S.lista.q.trim().toLowerCase();
+  let fs = L.filas.filter(f => (S.lista.ver !== 'exc' || f.r) && (S.lista.ver !== 'vend' || f.V > 0) &&
+    (!q || f.cod.toLowerCase().includes(q) || String(f.nom).toLowerCase().includes(q) || f.fam.toLowerCase().includes(q)));
+  fs.sort((a, b) => (a.fuera - b.fuera) || a.fam.localeCompare(b.fam) || a.cod.localeCompare(b.cod));
+  const pesos = v => v == null ? '—' : '$ ' + nf0.format(v);
+  const MAX = 600;
+  $('#lTbl').innerHTML = '<tr><th>Código</th><th>Artículo</th><th>Familia</th><th>Lista actual</th><th>Aumento</th><th>Lista simulada</th><th>Diferencia</th><th>Unid./mes</th><th>Venta/mes</th><th>Venta simulada</th></tr>' +
+    fs.slice(0, MAX).map(f => `<tr><td><b>${esc(f.cod)}</b></td><td style="white-space:normal;min-width:220px">${esc(f.nom)}</td><td>${esc(f.fam)}</td>
+      <td>${pesos(f.pl)}</td><td>${P(f.p*100)}${f.r ? ' <span class="tag" style="background:var(--panel2)">' + esc(f.r.t==='cod'?f.r.v:'familia') + '</span>' : ''}</td><td><b>${pesos(f.pn)}</b></td><td>${f.pl == null ? '—' : pesos(f.pn - f.pl)}</td>
+      <td>${f.U ? nf0.format(f.U) : '—'}</td><td>${f.V ? M(f.V) : '—'}</td><td>${f.V ? M(f.Vs) : '—'}</td></tr>`).join('') +
+    (fs.length > MAX ? `<tr><td colspan="10" class="help">Se muestran ${MAX} de ${fs.length}. Usá el buscador o bajá el Excel.</td></tr>` : '') +
+    (fs.length ? '' : '<tr><td colspan="10" class="help">Nada para mostrar.</td></tr>');
+}
+async function bajarListaExcel(){
+  const b = $('#lXls'); b.disabled = true; b.textContent = 'Armando…';
+  try {
+    if (!window.XLSX) await new Promise((ok, mal) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = ok; s.onerror = () => mal(new Error('No se pudo cargar la librería de Excel')); document.head.appendChild(s); });
+    const L = LISTA(), wb = XLSX.utils.book_new();
+    const lista = L.filas.filter(f => !f.fuera).sort((a, b) => a.fam.localeCompare(b.fam) || a.cod.localeCompare(b.cod))
+      .map(f => ({'Código': f.cod, 'Artículo': f.nom, 'Familia': f.fam, 'Lista actual': f.pl, 'Aumento %': r2(f.p*100), 'Lista simulada': f.pn, 'Diferencia': f.pn - f.pl, 'Regla': nomRegla(f.r), 'Unid./mes (base)': Math.round(f.U), 'Venta/mes (base)': Math.round(f.V), 'Venta/mes simulada': Math.round(f.Vs)}));
+    const ws = XLSX.utils.json_to_sheet(lista); ws['!cols'] = [16,46,22,13,10,14,12,22,14,16,18].map(w => ({wch:w})); ws['!autofilter'] = {ref: ws['!ref']};
+    XLSX.utils.book_append_sheet(wb, ws, 'Lista simulada');
+    const reg = [{'Tipo':'General', 'Familia o código':'(todo lo demás)', 'Aumento %': +S.lista.gral || 0}, ...S.lista.reglas.map(r => ({'Tipo': r.t==='cod'?'Código':'Familia', 'Familia o código': r.v, 'Aumento %': +r.p || 0}))];
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(reg), 'Reglas');
+    const imp = L.grupos.slice().sort((a, b) => b.V - a.V).map(g => ({'Regla': nomRegla(g.r), 'Aumento %': r2(g.p*100), 'Códigos': g.n, 'Venta/mes base': Math.round(g.V), 'Venta/mes simulada': Math.round(g.Vs), 'Diferencia': Math.round(g.Vs - g.V)}));
+    imp.push({'Regla':'Total', 'Aumento %': r2(L.V0 ? (L.V1/L.V0-1)*100 : 0), 'Códigos': L.filas.length, 'Venta/mes base': Math.round(L.V0), 'Venta/mes simulada': Math.round(L.V1), 'Diferencia': Math.round(L.V1 - L.V0)});
+    const wi = XLSX.utils.json_to_sheet(imp); XLSX.utils.sheet_add_aoa(wi, [[], [`Base: ${L.ms.map(nomMes).join(', ')} (promedio por mes, artículos del panel Rentabilidad, mismas unidades).`]], {origin: -1});
+    XLSX.utils.book_append_sheet(wb, wi, 'Impacto');
+    const hoy = new Date(); XLSX.writeFile(wb, `Lista simulada Spotsline ${hoy.getFullYear()}-${String(hoy.getMonth()+1).padStart(2,'0')}-${String(hoy.getDate()).padStart(2,'0')}.xlsx`);
+  } catch (e) { alert(e.message); }
+  b.disabled = false; b.textContent = '⬇ Bajar Excel';
+}
+
 /* ═════════════ arranque ═════════════ */
 function render(){ $$('.tabs button').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === S.tab));
   if (S.tab === 'surtido') renderSurtido();
+  else if (S.tab === 'lista') renderLista();
   else if (!D.E) $('#main').innerHTML = `<div class="aviso err">No se pudo leer el Estado de resultados. ${esc(D.errE || '')}</div>`;
   else renderEERR(); }
 $$('.tabs button').forEach(b => b.onclick = () => { S.tab = b.dataset.tab; guardar(); render(); });
